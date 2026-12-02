@@ -230,6 +230,11 @@ namespace MOT.Infrastructure.Migrations
                     b.Property<int?>("BreakDurationSeconds")
                         .HasColumnType("int");
 
+                    b.Property<int>("CameraEnabledSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<string>("ClientSessionId")
                         .HasMaxLength(64)
                         .HasColumnType("varchar(64)");
@@ -286,6 +291,11 @@ namespace MOT.Infrastructure.Migrations
 
                     b.Property<Guid>("UserId")
                         .HasColumnType("char(36)");
+
+                    b.Property<bool>("WasCameraEnabled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
 
                     b.HasKey("Id");
 

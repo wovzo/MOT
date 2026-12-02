@@ -31,5 +31,7 @@ namespace MOT.Domain.Entities
         public int PausedDurationSeconds { get; set; } = 0;
         public bool IsCancelled { get; set; } = false;
         public string? ClientSessionId { get; set; }
+        public bool WasCameraEnabled { get; set; } = false;
+        public int CameraEnabledSeconds { get; set; } = 0;
     }
 }

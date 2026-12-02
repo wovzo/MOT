@@ -31,6 +31,8 @@ public class SyncOfflineStudySessionCommand : IRequest<StudySessionDto>
     public DateTime? LastResumedAtUtc { get; set; }
     public bool IsCompleted { get; set; }
     public bool IsCancelled { get; set; }
+    public bool WasCameraEnabled { get; set; }
+    public int CameraEnabledSeconds { get; set; }
 }
 
 public class SyncOfflineStudySessionCommandHandler : IRequestHandler<SyncOfflineStudySessionCommand, StudySessionDto>
@@ -136,7 +138,9 @@ public class SyncOfflineStudySessionCommandHandler : IRequestHandler<SyncOffline
                 LastPausedAt = !isFinalized && request.IsPaused ? request.LastPausedAtUtc?.ToUniversalTime() : null,
                 LastResumedAt = !isFinalized && !request.IsPaused ? (request.LastResumedAtUtc?.ToUniversalTime() ?? startUtc) : null,
                 IsCompleted = !request.IsCancelled && request.IsCompleted,
-                IsCancelled = request.IsCancelled
+                IsCancelled = request.IsCancelled,
+                WasCameraEnabled = request.WasCameraEnabled,
+                CameraEnabledSeconds = Math.Max(0, request.CameraEnabledSeconds)
             };
 
             _context.StudySessions.Add(session);

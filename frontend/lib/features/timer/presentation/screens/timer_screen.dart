@@ -2,6 +2,9 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../camera/presentation/providers/camera_controller_provider.dart';
+import '../../../camera/presentation/widgets/camera_controls_widget.dart';
+import '../../../camera/presentation/widgets/camera_preview_widget.dart';
 import '../../data/local/timer_local_store.dart';
 import '../../data/models/study_session_model.dart';
 import '../../data/repositories/study_session_repository.dart';
@@ -64,6 +67,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    ref.read(focusCameraProvider.notifier).handleAppLifecycleState(state);
     if (state == AppLifecycleState.resumed) {
       _recalculateFromTimestamps();
       _syncActiveSession();
@@ -364,12 +368,20 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
 
     final totalBreak = _breakState.accumulatedBreakSeconds +
         _breakState.computeCurrentBreakElapsed();
+    final cameraNotifier = ref.read(focusCameraProvider.notifier);
+    final cameraState = ref.read(focusCameraProvider);
+    final wasCameraEnabled = cameraState.wasEnabledInSession;
+    final cameraSeconds = cameraState.computeTotalCameraSeconds();
+    await cameraNotifier.disableCamera();
 
     try {
       await _repository.endSession(
         _activeSession!.id,
         accumulatedBreakSeconds: totalBreak,
+        wasCameraEnabled: wasCameraEnabled,
+        cameraEnabledSeconds: cameraSeconds,
       );
+      cameraNotifier.resetSessionMetadata();
       final pending = await _repository.getPendingSyncCount();
       if (!mounted) return;
       setState(() {
@@ -425,6 +437,8 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     });
 
     try {
+      await ref.read(focusCameraProvider.notifier).disableCamera();
+      ref.read(focusCameraProvider.notifier).resetSessionMetadata();
       await _repository.cancelSession(_activeSession!.id);
       final pending = await _repository.getPendingSyncCount();
       if (!mounted) return;
@@ -515,39 +529,130 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
           ),
         ],
       ),
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            if (_pendingSyncCount > 0 ||
-                (_activeSession != null && !_activeSession!.isSynced))
-              _buildSyncBanner(),
-            const SizedBox(height: 16),
-            _buildTimerDisplay(),
-            const SizedBox(height: 24),
-            _buildControls(),
-            if (_subjectTotals.isNotEmpty) ...[
-              const SizedBox(height: 20),
-              _buildSubjectTotalsStrip(),
-            ],
-            const SizedBox(height: 20),
-            const Divider(color: Colors.white24),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  'History',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                  ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final isWide = constraints.maxWidth >= 800;
+          return SingleChildScrollView(
+            child: Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1120),
+                child: Column(
+                  children: [
+                    if (_pendingSyncCount > 0 ||
+                        (_activeSession != null && !_activeSession!.isSynced))
+                      _buildSyncBanner(),
+                    const SizedBox(height: 16),
+                    if (isWide)
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Expanded(
+                              flex: 3,
+                              child: Column(
+                                children: [
+                                  _buildTimerDisplay(),
+                                  const SizedBox(height: 24),
+                                  _buildControls(),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 24),
+                            Expanded(
+                              flex: 2,
+                              child: _buildCameraPanel(),
+                            ),
+                          ],
+                        ),
+                      )
+                    else ...[
+                      _buildTimerDisplay(),
+                      const SizedBox(height: 24),
+                      _buildControls(),
+                      const SizedBox(height: 16),
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 16),
+                        child: _buildCameraPanel(),
+                      ),
+                    ],
+                    if (_subjectTotals.isNotEmpty) ...[
+                      const SizedBox(height: 20),
+                      _buildSubjectTotalsStrip(),
+                    ],
+                    const SizedBox(height: 20),
+                    const Divider(color: Colors.white24),
+                    const Padding(
+                      padding:
+                          EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: Text(
+                          'History',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ),
+                    _buildHistoryList(),
+                  ],
                 ),
               ),
             ),
-            _buildHistoryList(),
-          ],
-        ),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildCameraPanel() {
+    final cameraState = ref.watch(focusCameraProvider);
+    final notifier = ref.read(focusCameraProvider.notifier);
+
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1B3A),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Row(
+            children: [
+              Icon(Icons.videocam_outlined, color: Color(0xFF00D9C0), size: 18),
+              SizedBox(width: 8),
+              Expanded(
+                child: Text(
+                  'Personal Focus Camera',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600,
+                  ),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          CameraPreviewWidget(
+            cameraState: cameraState,
+            onToggleExpand: notifier.toggleExpanded,
+            onEnableCamera: notifier.enableCamera,
+            onOpenSettings: notifier.openSettings,
+          ),
+          const SizedBox(height: 10),
+          CameraControlsWidget(
+            cameraState: cameraState,
+            onToggleCamera: notifier.toggleCamera,
+            onSwitchCamera: notifier.switchCamera,
+          ),
+        ],
       ),
     );
   }

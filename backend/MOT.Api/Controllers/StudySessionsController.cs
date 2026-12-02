@@ -161,7 +161,9 @@ namespace MOT.Api.Controllers
                 var session = await _mediator.Send(new EndStudySessionCommand
                 {
                     SessionId = id,
-                    AccumulatedBreakSeconds = request?.AccumulatedBreakSeconds
+                    AccumulatedBreakSeconds = request?.AccumulatedBreakSeconds,
+                    WasCameraEnabled = request?.WasCameraEnabled,
+                    CameraEnabledSeconds = request?.CameraEnabledSeconds
                 });
                 return Ok(session);
             }
@@ -263,5 +265,7 @@ namespace MOT.Api.Controllers
     public class EndSessionRequest
     {
         public int? AccumulatedBreakSeconds { get; set; }
+        public bool? WasCameraEnabled { get; set; }
+        public int? CameraEnabledSeconds { get; set; }
     }
 }

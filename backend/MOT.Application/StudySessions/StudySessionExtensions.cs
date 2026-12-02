@@ -48,7 +48,9 @@ public static class StudySessionExtensions
             AccumulatedBreakSeconds = session.AccumulatedBreakSeconds,
             PausedDurationSeconds = session.PausedDurationSeconds,
             IsCancelled = session.IsCancelled,
-            ClientSessionId = session.ClientSessionId
+            ClientSessionId = session.ClientSessionId,
+            WasCameraEnabled = session.WasCameraEnabled,
+            CameraEnabledSeconds = session.CameraEnabledSeconds
         };
     }
 }

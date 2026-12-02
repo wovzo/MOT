@@ -274,6 +274,8 @@ class StudySessionRepository {
   Future<StudySession> endSession(
     String sessionId, {
     int? accumulatedBreakSeconds,
+    bool? wasCameraEnabled,
+    int? cameraEnabledSeconds,
   }) async {
     final now = DateTime.now();
     final local = await _localStore.getActiveSession();
@@ -281,6 +283,8 @@ class StudySessionRepository {
         ? local.computeElapsedSeconds(now: now)
         : 0;
     final breakSecs = accumulatedBreakSeconds ?? local?.accumulatedBreakSeconds ?? 0;
+    final camEnabled = wasCameraEnabled ?? local?.wasCameraEnabled ?? false;
+    final camSecs = cameraEnabledSeconds ?? local?.cameraEnabledSeconds ?? 0;
 
     if (local != null && !local.isSynced) {
       return _finalizeOfflineAndEnqueue(
@@ -288,6 +292,8 @@ class StudySessionRepository {
         now: now,
         finalSeconds: finalSeconds,
         breakSecs: breakSecs,
+        wasCameraEnabled: camEnabled,
+        cameraEnabledSeconds: camSecs,
         isCancelled: false,
       );
     }
@@ -295,7 +301,11 @@ class StudySessionRepository {
     try {
       final response = await _networkClient.dio.post(
         'studysessions/$sessionId/end',
-        data: {'accumulatedBreakSeconds': breakSecs},
+        data: {
+          'accumulatedBreakSeconds': breakSecs,
+          'wasCameraEnabled': camEnabled,
+          'cameraEnabledSeconds': camSecs,
+        },
       );
       final session = StudySession.fromJson(response.data);
       await _localStore.saveActiveSession(null);
@@ -309,6 +319,8 @@ class StudySessionRepository {
           now: now,
           finalSeconds: finalSeconds,
           breakSecs: breakSecs,
+          wasCameraEnabled: camEnabled,
+          cameraEnabledSeconds: camSecs,
           isCancelled: false,
         );
       }
@@ -357,6 +369,8 @@ class StudySessionRepository {
     required DateTime now,
     required int finalSeconds,
     required int breakSecs,
+    bool wasCameraEnabled = false,
+    int cameraEnabledSeconds = 0,
     required bool isCancelled,
   }) async {
     final clientId = local.clientSessionId ??
@@ -372,6 +386,8 @@ class StudySessionRepository {
       isCancelled: isCancelled,
       isPaused: false,
       isSynced: false,
+      wasCameraEnabled: wasCameraEnabled,
+      cameraEnabledSeconds: cameraEnabledSeconds,
     );
 
     final payload = {
@@ -391,6 +407,8 @@ class StudySessionRepository {
       'isPaused': false,
       'isCompleted': !isCancelled,
       'isCancelled': isCancelled,
+      'wasCameraEnabled': wasCameraEnabled,
+      'cameraEnabledSeconds': cameraEnabledSeconds,
     };
 
     await _localStore.enqueueSyncOperation(PendingSyncOperation(

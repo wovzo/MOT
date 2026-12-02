@@ -24,5 +24,7 @@ namespace MOT.Application.StudySessions
         public int PausedDurationSeconds { get; set; }
         public bool IsCancelled { get; set; }
         public string? ClientSessionId { get; set; }
+        public bool WasCameraEnabled { get; set; }
+        public int CameraEnabledSeconds { get; set; }
     }
 }

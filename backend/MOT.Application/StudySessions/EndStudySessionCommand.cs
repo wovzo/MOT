@@ -16,6 +16,8 @@ namespace MOT.Application.StudySessions
     {
         public Guid SessionId { get; set; }
         public int? AccumulatedBreakSeconds { get; set; }
+        public bool? WasCameraEnabled { get; set; }
+        public int? CameraEnabledSeconds { get; set; }
     }
 
     public class EndStudySessionCommandHandler : IRequestHandler<EndStudySessionCommand, StudySessionDto>
@@ -72,6 +74,14 @@ namespace MOT.Application.StudySessions
                     if (request.AccumulatedBreakSeconds.HasValue && request.AccumulatedBreakSeconds.Value >= 0)
                     {
                         session.AccumulatedBreakSeconds = Math.Max(session.AccumulatedBreakSeconds, request.AccumulatedBreakSeconds.Value);
+                    }
+                    if (request.WasCameraEnabled == true)
+                    {
+                        session.WasCameraEnabled = true;
+                    }
+                    if (request.CameraEnabledSeconds.HasValue && request.CameraEnabledSeconds.Value >= 0)
+                    {
+                        session.CameraEnabledSeconds = Math.Max(session.CameraEnabledSeconds, request.CameraEnabledSeconds.Value);
                     }
 
                     session.EndTime = now;

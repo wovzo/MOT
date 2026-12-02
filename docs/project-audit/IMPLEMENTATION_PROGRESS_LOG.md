@@ -26,5 +26,10 @@
   - Implemented responsive `DashboardScreen` (with `userProfileProvider` greeting) and responsive `VirtualClassroomScreen` (5/8/10-col seat grids + desktop side-by-side layout).
   - Built `AnalyticsScreen` + `analytics_providers.dart` (`7D/14D/30D` range, KPIs, daily bar chart, subject distribution, weekly trends).
   - Updated `web/manifest.json` branding and standardized `networkClientProvider` injection across all feature providers (`107/107` Flutter tests passing, `0` analyzer warnings).
-- **Phase 4 — Camera and Video Functionality:** `Not Started`
+- **Phase 4A — Personal Focus Camera (`Automated Tests Passed` — awaiting manual hardware check & Phase 4B approval):**
+  - Added `camera: ^0.12.2` and `permission_handler: ^13.0.2` + Android `CAMERA` (`minSdkVersion 21`) & iOS `NSCameraUsageDescription`.
+  - Built `features/camera/` (`FocusCameraState`, `CameraRepository`, `DeviceCameraRepository`, `FocusCameraNotifier`, `CameraPreviewWidget`, `CameraControlsWidget`) and integrated into `TimerScreen` (default OFF, responsive side/compact panel, lifecycle disposal).
+  - Added optional `WasCameraEnabled` & `CameraEnabledSeconds` to `StudySession` + EF Core migration `AddStudySessionCameraMetadata` (`524/524` `MOT.Tests` passing).
+  - Granular statuses: Personal mobile camera (`Automated Tests Passed`), Personal web camera (`Automated Tests Passed`), Local presence detection (`Not Started`), WebRTC/Live group video/Audio/Multi-participant (`Not Started` — Phase 4B).
+- **Phase 4B — Live Group Video (WebRTC):** `Not Started` (awaiting user approval after Phase 4A)
 - **Phases 5–10:** `Not Started`

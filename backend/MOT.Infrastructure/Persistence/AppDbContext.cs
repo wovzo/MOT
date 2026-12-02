@@ -86,6 +86,10 @@ public class AppDbContext : DbContext, IAppDbContext
                   .HasMaxLength(64);
             entity.HasIndex(e => new { e.UserId, e.ClientSessionId })
                   .IsUnique();
+            entity.Property(e => e.WasCameraEnabled)
+                  .HasDefaultValue(false);
+            entity.Property(e => e.CameraEnabledSeconds)
+                  .HasDefaultValue(0);
         });
 
         modelBuilder.Entity<Subject>(entity =>

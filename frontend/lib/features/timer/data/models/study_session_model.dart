@@ -20,6 +20,8 @@ class StudySession {
   final bool isCancelled;
   final String? clientSessionId;
   final bool isSynced;
+  final bool wasCameraEnabled;
+  final int cameraEnabledSeconds;
 
   StudySession({
     required this.id,
@@ -43,6 +45,8 @@ class StudySession {
     this.isCancelled = false,
     this.clientSessionId,
     this.isSynced = true,
+    this.wasCameraEnabled = false,
+    this.cameraEnabledSeconds = 0,
   });
 
   /// Computes accurate elapsed study seconds using timestamps rather than tick counters.
@@ -84,6 +88,8 @@ class StudySession {
     bool? isCancelled,
     String? clientSessionId,
     bool? isSynced,
+    bool? wasCameraEnabled,
+    int? cameraEnabledSeconds,
   }) {
     return StudySession(
       id: id ?? this.id,
@@ -107,6 +113,8 @@ class StudySession {
       isCancelled: isCancelled ?? this.isCancelled,
       clientSessionId: clientSessionId ?? this.clientSessionId,
       isSynced: isSynced ?? this.isSynced,
+      wasCameraEnabled: wasCameraEnabled ?? this.wasCameraEnabled,
+      cameraEnabledSeconds: cameraEnabledSeconds ?? this.cameraEnabledSeconds,
     );
   }
 
@@ -141,6 +149,8 @@ class StudySession {
       isCancelled: json['isCancelled'] == true,
       clientSessionId: json['clientSessionId']?.toString(),
       isSynced: json['isSynced'] != false,
+      wasCameraEnabled: json['wasCameraEnabled'] == true,
+      cameraEnabledSeconds: json['cameraEnabledSeconds'] is int ? json['cameraEnabledSeconds'] as int : 0,
     );
   }
 
@@ -167,6 +177,8 @@ class StudySession {
       'isCancelled': isCancelled,
       'clientSessionId': clientSessionId,
       'isSynced': isSynced,
+      'wasCameraEnabled': wasCameraEnabled,
+      'cameraEnabledSeconds': cameraEnabledSeconds,
     };
   }
 }

@@ -113,7 +113,12 @@ class FakeStudySessionRepository extends StudySessionRepository {
   }
 
   @override
-  Future<StudySession> endSession(String id, {int? accumulatedBreakSeconds}) async {
+  Future<StudySession> endSession(
+    String id, {
+    int? accumulatedBreakSeconds,
+    bool? wasCameraEnabled,
+    int? cameraEnabledSeconds,
+  }) async {
     endCalled = true;
     final ended = StudySession(
       id: id,

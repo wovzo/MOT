@@ -45,5 +45,7 @@
 	<true/>
 	<key>UIApplicationSupportsIndirectInputEvents</key>
 	<true/>
+	<key>NSCameraUsageDescription</key>
+	<string>Mind On Track uses your camera optionally during focus study sessions for your personal study preview. Video is never recorded or uploaded.</string>
 </dict>
 </plist>
