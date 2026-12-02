@@ -11,6 +11,7 @@ using MOT.Infrastructure.Persistence;
 using MOT.Application.Common.Interfaces;
 using MOT.Application.Common.Behaviors;
 using MediatR;
+using MOT.Api.Hubs;
 using MOT.Api.Services;
 using MOT.Application.Gamification;
 using Serilog;
@@ -90,6 +91,8 @@ builder.Services.AddScoped<ICurrentUserService, CurrentUserService>();
 builder.Services.AddScoped<IGamificationService, GamificationService>();
 builder.Services.AddScoped<IAchievementService, AchievementService>();
 builder.Services.Configure<GamificationOptions>(builder.Configuration.GetSection("Gamification"));
+builder.Services.AddSignalR();
+builder.Services.AddSingleton<IClassroomVideoRoomTracker, ClassroomVideoRoomTracker>();
 
 builder.Services.AddMediatR(cfg =>
 {
@@ -125,6 +128,19 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             ValidIssuer = builder.Configuration["Jwt:Issuer"] ?? "MOT.Api",
             ValidAudience = builder.Configuration["Jwt:Audience"] ?? "MOT.Frontend",
             IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(jwtSecret))
+        };
+        options.Events = new JwtBearerEvents
+        {
+            OnMessageReceived = context =>
+            {
+                var accessToken = context.Request.Query["access_token"];
+                var path = context.HttpContext.Request.Path;
+                if (!string.IsNullOrEmpty(accessToken) && path.StartsWithSegments("/hubs"))
+                {
+                    context.Token = accessToken;
+                }
+                return Task.CompletedTask;
+            }
         };
     });
 
@@ -168,6 +184,7 @@ app.Use(async (context, next) =>
 app.UseAuthentication();
 app.UseAuthorization();
 app.MapGet("/health", () => Results.Ok(new { status = "healthy", timestamp = DateTime.UtcNow }));
+app.MapHub<ClassroomHub>("/hubs/classroom");
 app.MapControllers();
 
 app.Run();

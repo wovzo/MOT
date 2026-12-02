@@ -31,5 +31,8 @@
   - Built `features/camera/` (`FocusCameraState`, `CameraRepository`, `DeviceCameraRepository`, `FocusCameraNotifier`, `CameraPreviewWidget`, `CameraControlsWidget`) and integrated into `TimerScreen` (default OFF, responsive side/compact panel, lifecycle disposal).
   - Added optional `WasCameraEnabled` & `CameraEnabledSeconds` to `StudySession` + EF Core migration `AddStudySessionCameraMetadata` (`524/524` `MOT.Tests` passing).
   - Granular statuses: Personal mobile camera (`Automated Tests Passed`), Personal web camera (`Automated Tests Passed`), Local presence detection (`Not Started`), WebRTC/Live group video/Audio/Multi-participant (`Not Started` — Phase 4B).
-- **Phase 4B — Live Group Video (WebRTC):** `Not Started` (awaiting user approval after Phase 4A)
+- **Phase 4B — Live Group Video (WebRTC) (`Automated Tests Passed` — 2-client live test pending):**
+  - Backend: Added `ClassroomHub` (`/hubs/classroom`) with JWT WebSocket auth, `ClassroomVideoRoomTracker` (max 6 video participants, room membership validation, duplicate connection cleanup), and 7 unit tests (`531/531` `MOT.Tests` passing).
+  - Frontend: Added `flutter_webrtc: ^1.7.0` & `signalr_netcore: ^1.4.4`, `ClassroomSignalingClient`, `FlutterWebRtcAdapter`, `ClassroomVideoNotifier`, and responsive `LiveVideoRoomPanel` in `VirtualClassroomScreen` (`122/122` Flutter tests passing, `0` analyzer warnings).
+- **Phases 5–10 (Planner/Exams, Analytics/Gamification, Friends, Study Groups, Notifications, AI):** `Not Started`
 - **Phases 5–10:** `Not Started`

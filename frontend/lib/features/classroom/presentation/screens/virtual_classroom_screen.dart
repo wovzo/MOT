@@ -1,10 +1,11 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:url_launcher/url_launcher.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/room_participant.dart';
 import '../../data/repositories/classroom_repository.dart';
+import '../providers/classroom_video_provider.dart';
+import '../widgets/live_video_room_panel.dart';
 
 class VirtualClassroomScreen extends ConsumerStatefulWidget {
   final String roomName;
@@ -37,7 +38,7 @@ class _VirtualClassroomScreenState
         widget.repository ?? ClassroomRepository(ref.read(networkClientProvider));
     _loadParticipants();
 
-    // Poll for participants every 10 seconds
+    // Poll for classroom seat participants every 10 seconds
     _pollTimer = Timer.periodic(
         const Duration(seconds: 10), (_) => _loadParticipants());
   }
@@ -70,8 +71,8 @@ class _VirtualClassroomScreenState
     try {
       await _repository.joinRoom(widget.roomName, false);
       setState(() => _joined = true);
-      _pingTimer = Timer.periodic(
-          const Duration(seconds: 20), (_) => _repository.pingRoom(widget.roomName));
+      _pingTimer = Timer.periodic(const Duration(seconds: 20),
+          (_) => _repository.pingRoom(widget.roomName));
       await _loadParticipants();
     } catch (e) {
       if (mounted) {
@@ -83,34 +84,46 @@ class _VirtualClassroomScreenState
     }
   }
 
-  Future<void> _joinVideoCall() async {
+  Future<void> _joinLiveVideo() async {
     if (!_joined) {
       await _takeSeat();
     }
+    await ref
+        .read(classroomVideoProvider(widget.roomName).notifier)
+        .joinVideoSession(enableVideo: true, enableAudio: true);
     try {
       await _repository.joinRoom(widget.roomName, true);
       await _loadParticipants();
+    } catch (_) {}
+  }
 
-      final url =
-          Uri.parse('https://meet.jit.si/MOTClassroom_${widget.roomName}');
-      if (await canLaunchUrl(url)) {
-        await launchUrl(url, mode: LaunchMode.externalApplication);
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(content: Text('Could not open video call!')));
-        }
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Failed to join video call: $e')));
-      }
+  Future<void> _leaveLiveVideo() async {
+    await ref
+        .read(classroomVideoProvider(widget.roomName).notifier)
+        .leaveVideoSession();
+    if (_joined) {
+      try {
+        await _repository.joinRoom(widget.roomName, false);
+        await _loadParticipants();
+      } catch (_) {}
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final videoState = ref.watch(classroomVideoProvider(widget.roomName));
+    final videoNotifier =
+        ref.read(classroomVideoProvider(widget.roomName).notifier);
+
+    final liveVideoPanel = LiveVideoRoomPanel(
+      videoState: videoState,
+      onJoinVideo: _joinLiveVideo,
+      onLeaveVideo: _leaveLiveVideo,
+      onToggleVideo: videoNotifier.toggleVideo,
+      onToggleAudio: videoNotifier.toggleAudio,
+      onSwitchCamera: videoNotifier.switchCamera,
+    );
+
     return Scaffold(
       backgroundColor: const Color(0xFF121026),
       appBar: AppBar(
@@ -149,10 +162,14 @@ class _VirtualClassroomScreenState
                 const VerticalDivider(width: 1, color: Colors.white12),
                 Expanded(
                   flex: 2,
-                  child: Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.all(24),
-                      child: _buildBlackboardPanel(),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(16),
+                    child: Column(
+                      children: [
+                        liveVideoPanel,
+                        const SizedBox(height: 16),
+                        _buildBlackboardPanel(videoState.isJoined),
+                      ],
                     ),
                   ),
                 ),
@@ -160,12 +177,23 @@ class _VirtualClassroomScreenState
             );
           }
 
-          return Column(
-            children: [
-              _buildHeaderBar(),
-              Expanded(child: _buildSeatsGrid(crossAxisCount)),
-              _buildBlackboardPanel(),
-            ],
+          return SingleChildScrollView(
+            padding: const EdgeInsets.only(bottom: 24),
+            child: Column(
+              children: [
+                _buildHeaderBar(),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: liveVideoPanel,
+                ),
+                const SizedBox(height: 12),
+                SizedBox(
+                  height: 300,
+                  child: _buildSeatsGrid(crossAxisCount),
+                ),
+                _buildBlackboardPanel(videoState.isJoined),
+              ],
+            ),
           );
         },
       ),
@@ -174,15 +202,15 @@ class _VirtualClassroomScreenState
 
   Widget _buildHeaderBar() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(12),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.school, color: Colors.white54, size: 24),
+          const Icon(Icons.school, color: Colors.white54, size: 22),
           const SizedBox(width: 10),
           Text(
-            'Virtual Classroom View • ${_participants.length}/50 Seated',
-            style: const TextStyle(color: Colors.white54, fontSize: 15),
+            'Virtual Classroom • ${_participants.length}/50 Seated',
+            style: const TextStyle(color: Colors.white54, fontSize: 14),
           ),
         ],
       ),
@@ -209,11 +237,11 @@ class _VirtualClassroomScreenState
     );
   }
 
-  Widget _buildBlackboardPanel() {
+  Widget _buildBlackboardPanel(bool isVideoActive) {
     return Container(
       width: double.infinity,
       padding: const EdgeInsets.all(16),
-      margin: const EdgeInsets.all(16),
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       decoration: BoxDecoration(
         color: Colors.black45,
         borderRadius: BorderRadius.circular(16),
@@ -230,23 +258,12 @@ class _VirtualClassroomScreenState
               letterSpacing: 2,
             ),
           ),
-          const SizedBox(height: 10),
-          ElevatedButton.icon(
-            onPressed: _joinVideoCall,
-            icon: const Icon(Icons.video_call),
-            label: const Text('Join External Video Room'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF6C5CE7),
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(30)),
-            ),
-          ),
-          const SizedBox(height: 6),
-          const Text(
-            'Opens external Jitsi Meet room in your browser.',
-            style: TextStyle(color: Colors.white38, fontSize: 11),
+          const SizedBox(height: 8),
+          Text(
+            isVideoActive
+                ? 'Live WebRTC video session active in ${widget.roomName}.'
+                : 'Quiet focus room • Join Live Video above to study together.',
+            style: const TextStyle(color: Colors.white54, fontSize: 12),
             textAlign: TextAlign.center,
           ),
         ],
@@ -263,7 +280,7 @@ class _VirtualClassroomScreenState
           border: Border.all(color: Colors.white12),
         ),
         child: const Center(
-          child: Icon(Icons.chair_alt, color: Colors.white24, size: 28),
+          child: Icon(Icons.chair_alt, color: Colors.white24, size: 24),
         ),
       );
     }
@@ -281,7 +298,7 @@ class _VirtualClassroomScreenState
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 CircleAvatar(
-                  radius: 14,
+                  radius: 13,
                   backgroundColor: participant.isVideoOn
                       ? const Color(0xFF00D9C0)
                       : const Color(0xFF6C5CE7),
@@ -291,12 +308,12 @@ class _VirtualClassroomScreenState
                         : '?',
                     style: const TextStyle(
                       color: Colors.white,
-                      fontSize: 12,
+                      fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-                const SizedBox(height: 4),
+                const SizedBox(height: 3),
                 Text(
                   participant.username.split(' ').first,
                   style: const TextStyle(color: Colors.white, fontSize: 10),

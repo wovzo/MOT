@@ -209,7 +209,7 @@ void main() {
 
       expect(find.text('CS101 Study Room'), findsOneWidget);
       expect(find.text('BLACKBOARD'), findsOneWidget);
-      expect(find.text('Join External Video Room'), findsOneWidget);
+      expect(find.text('Join Live Video'), findsOneWidget);
     });
   });
 

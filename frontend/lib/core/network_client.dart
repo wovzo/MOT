@@ -15,6 +15,17 @@ class NetworkClient {
     return 'http://localhost:5000/api/';
   }
 
+  static String resolveHubBaseUrl() {
+    final apiBase = resolveBaseUrl();
+    if (apiBase.endsWith('/api/')) {
+      return apiBase.substring(0, apiBase.length - 4);
+    }
+    if (apiBase.endsWith('/api')) {
+      return apiBase.substring(0, apiBase.length - 3);
+    }
+    return apiBase;
+  }
+
   final Dio _dio;
 
   NetworkClient()
