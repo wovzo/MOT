@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network_client.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/local/timer_local_store.dart';
 import '../../data/models/study_session_model.dart';
 import '../../data/repositories/study_session_repository.dart';
@@ -49,7 +49,8 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    _repository = widget.repository ?? StudySessionRepository(NetworkClient());
+    _repository = widget.repository ??
+        StudySessionRepository(ref.read(networkClientProvider));
     _loadSessions();
   }
 

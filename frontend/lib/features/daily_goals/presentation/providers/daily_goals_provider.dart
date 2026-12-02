@@ -1,10 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import '../../../../core/network_client.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/daily_goal_progress_model.dart';
 import '../../data/repositories/daily_goal_repository.dart';
 
 final dailyGoalRepositoryProvider = Provider<DailyGoalRepository>((ref) {
-  return DailyGoalRepository(NetworkClient());
+  return DailyGoalRepository(ref.watch(networkClientProvider));
 });
 
 final selectedGoalDateProvider = StateProvider<String>((ref) {

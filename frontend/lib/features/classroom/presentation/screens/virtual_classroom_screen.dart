@@ -1,20 +1,28 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
-import '../../../../core/network_client.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../data/models/room_participant.dart';
 import '../../data/repositories/classroom_repository.dart';
 
-class VirtualClassroomScreen extends StatefulWidget {
+class VirtualClassroomScreen extends ConsumerStatefulWidget {
   final String roomName;
+  final ClassroomRepository? repository;
 
-  const VirtualClassroomScreen({super.key, required this.roomName});
+  const VirtualClassroomScreen({
+    super.key,
+    required this.roomName,
+    this.repository,
+  });
 
   @override
-  State<VirtualClassroomScreen> createState() => _VirtualClassroomScreenState();
+  ConsumerState<VirtualClassroomScreen> createState() =>
+      _VirtualClassroomScreenState();
 }
 
-class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
+class _VirtualClassroomScreenState
+    extends ConsumerState<VirtualClassroomScreen> {
   late final ClassroomRepository _repository;
   List<RoomParticipant> _participants = [];
   Timer? _pollTimer;
@@ -25,11 +33,13 @@ class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
   @override
   void initState() {
     super.initState();
-    _repository = ClassroomRepository(NetworkClient());
+    _repository =
+        widget.repository ?? ClassroomRepository(ref.read(networkClientProvider));
     _loadParticipants();
-    
+
     // Poll for participants every 10 seconds
-    _pollTimer = Timer.periodic(const Duration(seconds: 10), (_) => _loadParticipants());
+    _pollTimer = Timer.periodic(
+        const Duration(seconds: 10), (_) => _loadParticipants());
   }
 
   @override
@@ -60,11 +70,13 @@ class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
     try {
       await _repository.joinRoom(widget.roomName, false);
       setState(() => _joined = true);
-      _pingTimer = Timer.periodic(const Duration(seconds: 20), (_) => _repository.pingRoom(widget.roomName));
+      _pingTimer = Timer.periodic(
+          const Duration(seconds: 20), (_) => _repository.pingRoom(widget.roomName));
       await _loadParticipants();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to join: $e')));
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text('Failed to join: $e')));
       }
     } finally {
       if (mounted) setState(() => _isLoading = false);
@@ -76,18 +88,24 @@ class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
       await _takeSeat();
     }
     try {
-      // Mark as video on
       await _repository.joinRoom(widget.roomName, true);
       await _loadParticipants();
-      
-      final url = Uri.parse('https://meet.jit.si/MOTClassroom_${widget.roomName}');
+
+      final url =
+          Uri.parse('https://meet.jit.si/MOTClassroom_${widget.roomName}');
       if (await canLaunchUrl(url)) {
         await launchUrl(url, mode: LaunchMode.externalApplication);
       } else {
-        if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Could not open video call!')));
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(content: Text('Could not open video call!')));
+        }
       }
     } catch (e) {
-      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Failed to join video call: $e')));
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text('Failed to join video call: $e')));
+      }
     }
   }
 
@@ -98,79 +116,139 @@ class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: Text('${widget.roomName} Study Room', style: const TextStyle(color: Colors.white)),
+        title: Text('${widget.roomName} Study Room',
+            style: const TextStyle(color: Colors.white)),
         actions: [
           if (!_joined)
             TextButton.icon(
               onPressed: _isLoading ? null : _takeSeat,
               icon: const Icon(Icons.event_seat, color: Color(0xFF00D9C0)),
-              label: const Text('Take a Seat', style: TextStyle(color: Color(0xFF00D9C0))),
+              label: const Text('Take a Seat',
+                  style: TextStyle(color: Color(0xFF00D9C0))),
             )
         ],
       ),
-      body: Column(
-        children: [
-          Container(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                const Icon(Icons.school, color: Colors.white54, size: 24),
-                const SizedBox(width: 10),
-                const Text('Virtual Classroom View', style: TextStyle(color: Colors.white54, fontSize: 16)),
-              ],
-            ),
-          ),
-          // Classroom UI
-          Expanded(
-            child: GridView.builder(
-              padding: const EdgeInsets.all(16),
-              gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: 5,
-                childAspectRatio: 1.0,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-              ),
-              itemCount: 50,
-              itemBuilder: (context, index) {
-                // Find if anyone is in this seat
-                final participant = _participants.cast<RoomParticipant?>().firstWhere(
-                  (p) => p?.seatNumber == index, 
-                  orElse: () => null,
-                );
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final width = constraints.maxWidth;
+          final isDesktop = width >= 1024;
+          final crossAxisCount = isDesktop ? 10 : (width >= 600 ? 8 : 5);
 
-                return _buildSeat(index, participant);
-              },
-            ),
-          ),
-          // Teacher / Blackboard Area
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(16),
-            margin: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              color: Colors.black45,
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white24),
-            ),
-            child: Column(
+          if (isDesktop) {
+            return Row(
               children: [
-                const Text('BLACKBOARD', style: TextStyle(color: Colors.white54, fontWeight: FontWeight.bold, letterSpacing: 2)),
-                const SizedBox(height: 10),
-                ElevatedButton.icon(
-                  onPressed: _joinVideoCall,
-                  icon: const Icon(Icons.video_call),
-                  label: const Text('Turn on Camera & Join Video Call'),
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: const Color(0xFF6C5CE7),
-                    foregroundColor: Colors.white,
-                    padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
-                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+                Expanded(
+                  flex: 3,
+                  child: Column(
+                    children: [
+                      _buildHeaderBar(),
+                      Expanded(child: _buildSeatsGrid(crossAxisCount)),
+                    ],
+                  ),
+                ),
+                const VerticalDivider(width: 1, color: Colors.white12),
+                Expanded(
+                  flex: 2,
+                  child: Center(
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.all(24),
+                      child: _buildBlackboardPanel(),
+                    ),
                   ),
                 ),
               ],
+            );
+          }
+
+          return Column(
+            children: [
+              _buildHeaderBar(),
+              Expanded(child: _buildSeatsGrid(crossAxisCount)),
+              _buildBlackboardPanel(),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildHeaderBar() {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.school, color: Colors.white54, size: 24),
+          const SizedBox(width: 10),
+          Text(
+            'Virtual Classroom View • ${_participants.length}/50 Seated',
+            style: const TextStyle(color: Colors.white54, fontSize: 15),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildSeatsGrid(int crossAxisCount) {
+    return GridView.builder(
+      padding: const EdgeInsets.all(16),
+      gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+        crossAxisCount: crossAxisCount,
+        childAspectRatio: 1.0,
+        crossAxisSpacing: 12,
+        mainAxisSpacing: 12,
+      ),
+      itemCount: 50,
+      itemBuilder: (context, index) {
+        final participant = _participants.cast<RoomParticipant?>().firstWhere(
+              (p) => p?.seatNumber == index,
+              orElse: () => null,
+            );
+        return _buildSeat(index, participant);
+      },
+    );
+  }
+
+  Widget _buildBlackboardPanel() {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(16),
+      margin: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.black45,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: Colors.white24),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Text(
+            'BLACKBOARD',
+            style: TextStyle(
+              color: Colors.white54,
+              fontWeight: FontWeight.bold,
+              letterSpacing: 2,
             ),
-          )
+          ),
+          const SizedBox(height: 10),
+          ElevatedButton.icon(
+            onPressed: _joinVideoCall,
+            icon: const Icon(Icons.video_call),
+            label: const Text('Join External Video Room'),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF6C5CE7),
+              foregroundColor: Colors.white,
+              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(30)),
+            ),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Opens external Jitsi Meet room in your browser.',
+            style: TextStyle(color: Colors.white38, fontSize: 11),
+            textAlign: TextAlign.center,
+          ),
         ],
       ),
     );
@@ -178,10 +256,9 @@ class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
 
   Widget _buildSeat(int index, RoomParticipant? participant) {
     if (participant == null) {
-      // Empty seat
       return Container(
         decoration: BoxDecoration(
-          color: Colors.white.withOpacity(0.05),
+          color: Colors.white.withValues(alpha: 0.05),
           borderRadius: BorderRadius.circular(8),
           border: Border.all(color: Colors.white12),
         ),
@@ -191,10 +268,9 @@ class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
       );
     }
 
-    // Occupied seat
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF6C5CE7).withOpacity(0.2),
+        color: const Color(0xFF6C5CE7).withValues(alpha: 0.2),
         borderRadius: BorderRadius.circular(8),
         border: Border.all(color: const Color(0xFF6C5CE7), width: 2),
       ),
@@ -206,10 +282,18 @@ class _VirtualClassroomScreenState extends State<VirtualClassroomScreen> {
               children: [
                 CircleAvatar(
                   radius: 14,
-                  backgroundColor: participant.isVideoOn ? const Color(0xFF00D9C0) : const Color(0xFF6C5CE7),
+                  backgroundColor: participant.isVideoOn
+                      ? const Color(0xFF00D9C0)
+                      : const Color(0xFF6C5CE7),
                   child: Text(
-                    participant.username.isNotEmpty ? participant.username[0].toUpperCase() : '?',
-                    style: const TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.bold),
+                    participant.username.isNotEmpty
+                        ? participant.username[0].toUpperCase()
+                        : '?',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
+                    ),
                   ),
                 ),
                 const SizedBox(height: 4),

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme.dart';
+import '../../../analytics/presentation/screens/analytics_screen.dart';
+import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../classroom/presentation/screens/classroom_join_screen.dart';
 import '../../../daily_goals/presentation/screens/daily_goals_screen.dart';
 import '../../../gamification/presentation/screens/achievements_screen.dart';
@@ -16,12 +18,14 @@ class DashboardScreen extends ConsumerWidget {
   final VoidCallback? onNavigateToTasks;
   final VoidCallback? onNavigateToHabits;
   final VoidCallback? onNavigateToTimer;
+  final VoidCallback? onNavigateToAnalytics;
 
   const DashboardScreen({
     super.key,
     this.onNavigateToTasks,
     this.onNavigateToHabits,
     this.onNavigateToTimer,
+    this.onNavigateToAnalytics,
   });
 
   @override
@@ -38,6 +42,20 @@ class DashboardScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
+          IconButton(
+            icon: const Icon(Icons.bar_chart_rounded, color: Colors.white70),
+            tooltip: 'Study Analytics',
+            onPressed: () {
+              if (onNavigateToAnalytics != null) {
+                onNavigateToAnalytics!();
+              } else {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const AnalyticsScreen()),
+                );
+              }
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.video_camera_front_outlined, color: AppTheme.growthTeal),
             tooltip: 'Live Study Room',
@@ -88,43 +106,79 @@ class DashboardScreen extends ConsumerWidget {
           ),
         ),
         data: (summary) {
-          return RefreshIndicator(
-            color: AppTheme.focusPurple,
-            onRefresh: () async => ref.refresh(dashboardSummaryProvider.future),
-            child: ListView(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              children: [
-                // 1. Greeting & Gamification Bar
-                _buildHeader(context, ref, summary),
-                const SizedBox(height: 16),
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              final isWide = constraints.maxWidth >= 760;
+              return RefreshIndicator(
+                color: AppTheme.focusPurple,
+                onRefresh: () async => ref.refresh(dashboardSummaryProvider.future),
+                child: ListView(
+                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+                  children: [
+                    Center(
+                      child: ConstrainedBox(
+                        constraints: const BoxConstraints(maxWidth: 1120),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            // 1. Greeting & Gamification Bar
+                            _buildHeader(context, ref, summary),
+                            const SizedBox(height: 16),
 
-                // 2. Active Focus Session Banner (if running or paused)
-                if (summary.activeSession != null) ...[
-                  _buildActiveSessionBanner(context, ref, summary.activeSession!),
-                  const SizedBox(height: 16),
-                ],
+                            // 2. Active Focus Session Banner (if running or paused)
+                            if (summary.activeSession != null) ...[
+                              _buildActiveSessionBanner(context, ref, summary.activeSession!),
+                              const SizedBox(height: 16),
+                            ],
 
-                // 3. Daily Study Goal Card
-                _buildDailyGoalCard(context, ref, summary.dailyGoal),
-                const SizedBox(height: 16),
+                            if (isWide) ...[
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: _buildDailyGoalCard(context, ref, summary.dailyGoal)),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: _buildWeeklyActivityCard(context, summary.weeklyActivity)),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Expanded(child: _buildTasksAndHabitsRow(context, summary)),
+                                  const SizedBox(width: 16),
+                                  Expanded(child: _buildSubjectsSection(context, ref, summary.subjects)),
+                                ],
+                              ),
+                              const SizedBox(height: 16),
+                            ] else ...[
+                              // 3. Daily Study Goal Card
+                              _buildDailyGoalCard(context, ref, summary.dailyGoal),
+                              const SizedBox(height: 16),
 
-                // 4. Weekly Activity Summary (7 Days)
-                _buildWeeklyActivityCard(context, summary.weeklyActivity),
-                const SizedBox(height: 16),
+                              // 4. Weekly Activity Summary (7 Days)
+                              _buildWeeklyActivityCard(context, summary.weeklyActivity),
+                              const SizedBox(height: 16),
 
-                // 5. Tasks and Habits Progress Grid
-                _buildTasksAndHabitsRow(context, summary),
-                const SizedBox(height: 16),
+                              // 5. Tasks and Habits Progress Grid
+                              _buildTasksAndHabitsRow(context, summary),
+                              const SizedBox(height: 16),
 
-                // 6. Subjects Overview
-                _buildSubjectsSection(context, ref, summary.subjects),
-                const SizedBox(height: 16),
+                              // 6. Subjects Overview
+                              _buildSubjectsSection(context, ref, summary.subjects),
+                              const SizedBox(height: 16),
+                            ],
 
-                // 7. Recent Study Sessions
-                _buildRecentSessionsSection(context, ref, summary.recentSessions),
-                const SizedBox(height: 24),
-              ],
-            ),
+                            // 7. Recent Study Sessions
+                            _buildRecentSessionsSection(context, ref, summary.recentSessions),
+                            const SizedBox(height: 24),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
           );
         },
       ),
@@ -134,6 +188,11 @@ class DashboardScreen extends ConsumerWidget {
   Widget _buildHeader(BuildContext context, WidgetRef ref, DashboardSummary summary) {
     final streak = summary.streak;
     final game = summary.gamification;
+    final profileAsync = ref.watch(userProfileProvider);
+    final displayName = profileAsync.maybeWhen(
+      data: (p) => p.displayName.trim().isNotEmpty ? p.displayName.trim() : 'Scholar',
+      orElse: () => 'Scholar',
+    );
 
     return Container(
       padding: const EdgeInsets.all(16),
@@ -158,7 +217,7 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Scholar',
+                      displayName,
                       style: Theme.of(context).textTheme.titleLarge?.copyWith(
                             color: Colors.white,
                             fontWeight: FontWeight.bold,
@@ -843,12 +902,15 @@ class DashboardScreen extends ConsumerWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              const Text(
-                'Recent Study Sessions',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 16,
+              const Expanded(
+                child: Text(
+                  'Recent Study Sessions',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 16,
+                  ),
+                  overflow: TextOverflow.ellipsis,
                 ),
               ),
               InkWell(
@@ -887,44 +949,43 @@ class DashboardScreen extends ConsumerWidget {
               ),
             )
           else
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: recentSessions.length,
-              separatorBuilder: (_, __) => Divider(color: Colors.white.withOpacity(0.06), height: 16),
-              itemBuilder: (context, index) {
-                final session = recentSessions[index];
-                return Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(8),
-                      decoration: BoxDecoration(
-                        color: AppTheme.focusPurple.withOpacity(0.15),
-                        borderRadius: BorderRadius.circular(10),
+            Column(
+              children: [
+                for (var index = 0; index < recentSessions.length; index++) ...[
+                  if (index > 0)
+                    Divider(color: Colors.white.withValues(alpha: 0.06), height: 16),
+                  Row(
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(8),
+                        decoration: BoxDecoration(
+                          color: AppTheme.focusPurple.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                        ),
+                        child: const Icon(Icons.timer_outlined, color: AppTheme.focusPurple, size: 18),
                       ),
-                      child: const Icon(Icons.timer_outlined, color: AppTheme.focusPurple, size: 18),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            session.title,
-                            style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            '${session.durationMinutes} minutes focused',
-                            style: const TextStyle(color: Colors.white60, fontSize: 12),
-                          ),
-                        ],
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              recentSessions[index].title,
+                              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 14),
+                            ),
+                            const SizedBox(height: 2),
+                            Text(
+                              '${recentSessions[index].durationMinutes} minutes focused',
+                              style: const TextStyle(color: Colors.white60, fontSize: 12),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                    const Icon(Icons.check_circle_outline, color: AppTheme.growthTeal, size: 18),
-                  ],
-                );
-              },
+                      const Icon(Icons.check_circle_outline, color: AppTheme.growthTeal, size: 18),
+                    ],
+                  ),
+                ],
+              ],
             ),
         ],
       ),

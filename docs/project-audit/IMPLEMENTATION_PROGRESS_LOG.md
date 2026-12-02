@@ -21,6 +21,10 @@
 - **Phase 2 — Study Timer and Offline Functionality (`Locally Verified` — Unit/Widget Tests & Builds):**
   - Backend: Added `StudyMode`, `TargetDurationSeconds`, `BreakDurationSeconds`, `AccumulatedBreakSeconds`, `PausedDurationSeconds`, `IsCancelled`, `ClientSessionId` + EF migration `AddStudySessionModesAndOfflineSync`; added `POST /api/studysessions/{id}/cancel`, `POST /api/studysessions/sync`, `GET /api/studysessions/subject-totals` (`521/521` `MOT.Tests` passing).
   - Frontend: Added `TimerLocalStore`, timestamp-based `computeElapsedSeconds()`, offline queue & `flushPendingSync()`, 4 study modes + Pomodoro break tracking, Cancel button, and subject totals strip (`99/99` Flutter tests passing, `0` analyzer warnings).
-- **Phase 3 — Complete Web and Mobile Feature Parity:** `Not Started`
+- **Phase 3 — Complete Web and Mobile Feature Parity (`Locally Verified` — Tests & Web Build):**
+  - Implemented adaptive `HomeScreen` navigation (`BottomNavigationBar` `<600px`, compact `NavigationRail` `600–1023px`, extended `NavigationRail` `>=1024px`).
+  - Implemented responsive `DashboardScreen` (with `userProfileProvider` greeting) and responsive `VirtualClassroomScreen` (5/8/10-col seat grids + desktop side-by-side layout).
+  - Built `AnalyticsScreen` + `analytics_providers.dart` (`7D/14D/30D` range, KPIs, daily bar chart, subject distribution, weekly trends).
+  - Updated `web/manifest.json` branding and standardized `networkClientProvider` injection across all feature providers (`107/107` Flutter tests passing, `0` analyzer warnings).
 - **Phase 4 — Camera and Video Functionality:** `Not Started`
 - **Phases 5–10:** `Not Started`
