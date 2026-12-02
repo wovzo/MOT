@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/subject_model.dart';
+import '../../../planner/presentation/screens/syllabus_screen.dart';
 import '../providers/subjects_provider.dart';
 
 class SubjectsScreen extends ConsumerStatefulWidget {
@@ -373,6 +374,19 @@ class _SubjectsScreenState extends ConsumerState<SubjectsScreen> {
                   trailing: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
+                      IconButton(
+                        key: Key('syllabusSubject_${subject.id}'),
+                        tooltip: 'Syllabus',
+                        icon: const Icon(Icons.menu_book_rounded, color: Color(0xFF00D9C0), size: 20),
+                        onPressed: () {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => SyllabusScreen(initialSubjectId: subject.id),
+                            ),
+                          );
+                        },
+                      ),
                       IconButton(
                         key: Key('editSubject_${subject.id}'),
                         icon: const Icon(Icons.edit_outlined, color: Colors.white70, size: 20),

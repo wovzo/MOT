@@ -34,5 +34,7 @@
 - **Phase 4B — Live Group Video (WebRTC) (`Automated Tests Passed` — 2-client live test pending):**
   - Backend: Added `ClassroomHub` (`/hubs/classroom`) with JWT WebSocket auth, `ClassroomVideoRoomTracker` (max 6 video participants, room membership validation, duplicate connection cleanup), and 7 unit tests (`531/531` `MOT.Tests` passing).
   - Frontend: Added `flutter_webrtc: ^1.7.0` & `signalr_netcore: ^1.4.4`, `ClassroomSignalingClient`, `FlutterWebRtcAdapter`, `ClassroomVideoNotifier`, and responsive `LiveVideoRoomPanel` in `VirtualClassroomScreen` (`122/122` Flutter tests passing, `0` analyzer warnings).
-- **Phases 5–10 (Planner/Exams, Analytics/Gamification, Friends, Study Groups, Notifications, AI):** `Not Started`
-- **Phases 5–10:** `Not Started`
+- **Phase 5 — Planner and Exam Management (`Locally Verified` — Automated Tests & Web Build):**
+  - Backend: Extended `DailyTask` (priority, due date, recurrence, `ClientTaskId`), added `Exam`, `SyllabusChapter`, `SyllabusTopic`, `RevisionSchedule` + migration `AddPlannerExamsSyllabusRevisions`, added `ExamsController`, `SyllabusController`, `RevisionsController`, updated `GetDashboardSummaryQuery` (`NextExam`, `UpcomingRevisions`, `SyllabusProgressPercentage`), and added 7 unit tests (`538/538` `MOT.Tests` passing).
+  - Frontend: Added `PlannerLocalStore` offline cache/sync queue, `PlannerScreen` (Daily/Weekly/Monthly), `ExamsScreen`, `SyllabusScreen`, `RevisionsScreen`, extended `TaskDashboardScreen`, `SubjectsScreen`, `DashboardScreen`, and `HomeScreen` (`131/131` Flutter tests passing, `0` analyzer errors/warnings). See [`PHASE_5_PLANNER_EXAM_REPORT.md`](file:///d:/Project/MOT/docs/project-audit/PHASE_5_PLANNER_EXAM_REPORT.md).
+- **Phases 6–10 (Analytics/Gamification Polish, Friends, Study Groups, Notifications, AI):** `Not Started`

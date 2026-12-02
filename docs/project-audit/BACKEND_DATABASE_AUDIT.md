@@ -1,7 +1,9 @@
 # Backend and Database Audit
 
-**Audit Date:** December 2, 2026  
+**Audit Date:** December 2, 2026 (Updated through Phase 5)  
 **Scope:** `MOT.Domain`, `MOT.Application`, `MOT.Infrastructure`, `MOT.Api`, `MOT.Tests`, `MOT.IntegrationTests`.
+
+> **Phase 5 Update:** Extended `DailyTask` (`Priority`, `DueDate`, `RecurrenceType`, `RecurrenceDays`, `RecurrenceEndDate`, `ClientTaskId`), added `Exam`, `SyllabusChapter`, `SyllabusTopic`, and `RevisionSchedule` entities + EF Core migration `AddPlannerExamsSyllabusRevisions`, and added `ExamsController`, `SyllabusController`, `RevisionsController`, and Phase 5 `DashboardSummaryDto` fields (`538/538` `MOT.Tests` passing).
 
 ---
 

@@ -2,7 +2,9 @@ using System;
 using System.Collections.Generic;
 using MOT.Application.DailyGoals.DTOs;
 using MOT.Application.DTOs;
+using MOT.Application.Exams;
 using MOT.Application.Gamification.DTOs;
+using MOT.Application.Revisions;
 using MOT.Application.StudySessions;
 using MOT.Application.Subjects.DTOs;
 using MOT.Application.Tasks.Queries;
@@ -20,6 +22,9 @@ public class DashboardSummaryDto
     public List<SubjectDto> Subjects { get; set; } = new();
     public List<StudySessionDto> RecentSessions { get; set; } = new();
     public List<DashboardDayActivityDto> WeeklyActivity { get; set; } = new();
+    public ExamDto? NextExam { get; set; }
+    public List<RevisionDto> UpcomingRevisions { get; set; } = new();
+    public double SyllabusProgressPercentage { get; set; }
 }
 
 public class DashboardTaskSummaryDto

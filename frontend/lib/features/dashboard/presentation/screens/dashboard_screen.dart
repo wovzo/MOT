@@ -7,6 +7,10 @@ import '../../../classroom/presentation/screens/classroom_join_screen.dart';
 import '../../../daily_goals/presentation/screens/daily_goals_screen.dart';
 import '../../../gamification/presentation/screens/achievements_screen.dart';
 import '../../../habits/presentation/screens/habit_dashboard_screen.dart';
+import '../../../planner/presentation/screens/exams_screen.dart';
+import '../../../planner/presentation/screens/planner_screen.dart';
+import '../../../planner/presentation/screens/revisions_screen.dart';
+import '../../../planner/presentation/screens/syllabus_screen.dart';
 import '../../../subjects/presentation/screens/subjects_screen.dart';
 import '../../../tasks/presentation/screens/task_dashboard_screen.dart';
 import '../../../timer/presentation/screens/timer_screen.dart';
@@ -19,6 +23,7 @@ class DashboardScreen extends ConsumerWidget {
   final VoidCallback? onNavigateToHabits;
   final VoidCallback? onNavigateToTimer;
   final VoidCallback? onNavigateToAnalytics;
+  final VoidCallback? onNavigateToPlanner;
 
   const DashboardScreen({
     super.key,
@@ -26,6 +31,7 @@ class DashboardScreen extends ConsumerWidget {
     this.onNavigateToHabits,
     this.onNavigateToTimer,
     this.onNavigateToAnalytics,
+    this.onNavigateToPlanner,
   });
 
   @override
@@ -168,6 +174,10 @@ class DashboardScreen extends ConsumerWidget {
                               const SizedBox(height: 16),
                             ],
 
+                            // 6b. Phase 5: Planner, Exam Countdown, Revisions & Syllabus
+                            _buildPlannerAndExamSection(context, summary),
+                            const SizedBox(height: 16),
+
                             // 7. Recent Study Sessions
                             _buildRecentSessionsSection(context, ref, summary.recentSessions),
                             const SizedBox(height: 24),
@@ -181,6 +191,233 @@ class DashboardScreen extends ConsumerWidget {
             },
           );
         },
+      ),
+    );
+  }
+
+  Widget _buildPlannerAndExamSection(
+    BuildContext context,
+    DashboardSummary summary,
+  ) {
+    final nextExam = summary.nextExam;
+    final revisions = summary.upcomingRevisions;
+    final syllabusPct = summary.syllabusProgressPercentage;
+
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E1B3A),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.08)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              const Expanded(
+                child: Row(
+                  children: [
+                    Icon(Icons.calendar_month_rounded,
+                        color: AppTheme.focusPurple, size: 20),
+                    SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        'Planner & Exam Prep',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              TextButton(
+                onPressed: () {
+                  if (onNavigateToPlanner != null) {
+                    onNavigateToPlanner!();
+                  } else {
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(builder: (_) => const PlannerScreen()),
+                    );
+                  }
+                },
+                child: const Text('Open Planner'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 12,
+            runSpacing: 12,
+            children: [
+              InkWell(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ExamsScreen()),
+                ),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 220,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppTheme.streakAmber.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Next Exam',
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        nextExam != null ? nextExam.name : 'No upcoming exam',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        nextExam != null
+                            ? (nextExam.isToday
+                                ? 'TODAY'
+                                : 'In ${nextExam.daysRemaining} days')
+                            : 'Tap to schedule',
+                        style: const TextStyle(
+                          color: AppTheme.streakAmber,
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const RevisionsScreen()),
+                ),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 220,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppTheme.focusPurple.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Upcoming Revisions',
+                        style: TextStyle(color: Colors.white54, fontSize: 12),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        revisions.isNotEmpty
+                            ? '${revisions.length} scheduled'
+                            : 'No revisions due',
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.bold,
+                        ),
+                      ),
+                      const SizedBox(height: 4),
+                      Text(
+                        revisions.isNotEmpty
+                            ? revisions.first.title
+                            : 'Tap to plan revision',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: AppTheme.focusPurple,
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const SyllabusScreen()),
+                ),
+                borderRadius: BorderRadius.circular(14),
+                child: Container(
+                  width: 220,
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.04),
+                    borderRadius: BorderRadius.circular(14),
+                    border: Border.all(
+                      color: AppTheme.growthTeal.withValues(alpha: 0.3),
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          const Expanded(
+                            child: Text(
+                              'Syllabus Progress',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style:
+                                  TextStyle(color: Colors.white54, fontSize: 12),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                          Text(
+                            '${syllabusPct.toStringAsFixed(0)}%',
+                            style: const TextStyle(
+                              color: AppTheme.growthTeal,
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 8),
+                      LinearProgressIndicator(
+                        value: (syllabusPct / 100.0).clamp(0.0, 1.0),
+                        backgroundColor: Colors.white12,
+                        color: AppTheme.growthTeal,
+                        minHeight: 6,
+                        borderRadius: BorderRadius.circular(4),
+                      ),
+                      const SizedBox(height: 4),
+                      const Text(
+                        'Tap to manage chapters',
+                        style: TextStyle(color: Colors.white54, fontSize: 11),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }

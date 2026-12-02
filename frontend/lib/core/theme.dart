@@ -7,6 +7,8 @@ class AppTheme {
   static const Color growthTeal = Color(0xFF00D9C0);
   static const Color streakAmber = Color(0xFFFFB020);
   static const Color cloudGrey = Color(0xFFF2F2F7);
+  static const Color surfaceCard = Color(0xFF1E1B3A);
+  static const Color alertRed = Colors.redAccent;
 
   static ThemeData get darkTheme {
     return ThemeData(

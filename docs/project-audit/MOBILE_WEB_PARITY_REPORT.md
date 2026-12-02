@@ -16,11 +16,11 @@
 | **Study Timer (Stopwatch)** | Complete (online) | Partial (online) | Complete | Complete | Complete | No offline queue; no cancel/discard; no screen-lock/background service | Add local persistence (Drift/SQLite) + sync queue + cancel endpoint |
 | **Pomodoro Mode** | Partial (local 25m) | Partial (local 25m) | Not Implemented | Not Implemented | None | Mode not sent to `/studysessions/start`; auto-stop doesn't call `/end`; resets on reload | Persist `StudyMode` on `StudySession` and auto-end or notify on completion |
 | **Dashboard** | Complete | Partial (mobile UI) | Complete | Complete | Complete | Header hardcodes `'Scholar'`; no subject progress, exams, friends, or ranking | Bind display name; add responsive multi-column grid on Web/Tablet |
-| **Tasks & Habits & Daily Goals** | Complete | Partial (mobile UI) | Partial (`UpdateTask` XP gap) | Complete | Complete | No calendar/weekly/monthly planner, reminders, or recurring tasks | Add planner/calendar views; fix `UpdateTaskCommand` XP award |
-| **Analytics** | Repo Only (no UI) | Repo Only (no UI) | Complete | Complete | Partial (repo exists, unused) | No Riverpod providers or `AnalyticsScreen` | Build `AnalyticsScreen` with charts + heatmap |
-| **Virtual Classrooms** | Partial (polling + Jitsi URL) | Partial (polling + Jitsi URL) | Partial (polling) | Complete | Complete | 10s/20s polling instead of SignalR; external Jitsi link instead of embedded WebRTC | Migrate to SignalR + embedded WebRTC/LiveKit or in-app camera |
-| **Gamification (XP/Achievements)** | Partial (`Achievements` test fails) | Partial | Complete | Complete | Complete | No leaderboards or challenges; `ProfileScreen` test hit-test failure | Fix `ProfileScreen` test/layout; add Leaderboards |
-| **Exams & Syllabus** | Not Implemented | Not Implemented | Not Implemented | Not Implemented | None | Entire module missing | Build full stack (DB -> API -> Flutter UI) |
+| **Tasks & Habits & Daily Goals** | Complete | Complete (responsive) | Complete | Complete | Complete | Priority/due-date/recurrence, filtering, and Planner calendar views implemented in Phase 5 | — |
+| **Analytics** | Complete | Complete | Complete | Complete | Complete | `AnalyticsScreen` + `7D/14D/30D` charts implemented in Phase 3 | — |
+| **Virtual Classrooms** | Automated Tests Passed (2-client live test pending) | Automated Tests Passed (2-client live test pending) | Complete | Complete | Complete | SignalR + WebRTC implemented in Phase 4B; 2-client live audio/video test pending | Run 2-client live test |
+| **Gamification (XP/Achievements)** | Complete | Complete | Complete | Complete | Complete | Leaderboards/challenges deferred to Social phase | Add Leaderboards |
+| **Exams & Syllabus & Revisions** | Complete | Complete | Complete | Complete | Complete | Implemented in Phase 5 (`PlannerScreen`, `ExamsScreen`, `SyllabusScreen`, `RevisionsScreen`, offline sync) | — |
 | **Friends & Social** | Not Implemented | Not Implemented | Not Implemented | Not Implemented | None | Entire module missing | Build full stack (DB -> API -> Flutter UI) |
 | **In-App Camera & Presence** | Not Implemented | Not Implemented | Not Implemented | Not Implemented | None | Entire module missing | Implement `camera` (Mobile) + `getUserMedia` (Web) + local presence |
 

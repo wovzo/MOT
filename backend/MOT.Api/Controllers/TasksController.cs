@@ -30,11 +30,27 @@ namespace MOT.Api.Controllers
         }
 
         [HttpGet]
-        public async Task<IActionResult> GetTasks()
+        public async Task<IActionResult> GetTasks(
+            [FromQuery] Guid? subjectId = null,
+            [FromQuery] string? status = null,
+            [FromQuery] string? priority = null,
+            [FromQuery] DateTime? dueFrom = null,
+            [FromQuery] DateTime? dueTo = null,
+            [FromQuery] int? page = null,
+            [FromQuery] int? pageSize = null)
         {
             try
             {
-                var tasks = await _mediator.Send(new GetTasksQuery());
+                var tasks = await _mediator.Send(new GetTasksQuery
+                {
+                    SubjectId = subjectId,
+                    Status = status,
+                    Priority = priority,
+                    DueFrom = dueFrom,
+                    DueTo = dueTo,
+                    Page = page,
+                    PageSize = pageSize
+                });
                 return Ok(tasks);
             }
             catch (Exception ex)

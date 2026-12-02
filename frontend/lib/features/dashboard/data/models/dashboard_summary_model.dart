@@ -1,6 +1,8 @@
 import '../../../daily_goals/data/models/daily_goal_progress_model.dart';
 import '../../../gamification/data/models/gamification_summary.dart';
 import '../../../habits/data/models/habit_model.dart';
+import '../../../planner/data/models/exam_model.dart';
+import '../../../planner/data/models/revision_model.dart';
 import '../../../subjects/data/models/subject_model.dart';
 import '../../../tasks/data/models/daily_task.dart';
 import '../../../timer/data/models/study_session_model.dart';
@@ -15,6 +17,9 @@ class DashboardSummary {
   final List<Subject> subjects;
   final List<StudySession> recentSessions;
   final List<DashboardDayActivity> weeklyActivity;
+  final ExamModel? nextExam;
+  final List<RevisionModel> upcomingRevisions;
+  final double syllabusProgressPercentage;
 
   DashboardSummary({
     required this.dailyGoal,
@@ -26,6 +31,9 @@ class DashboardSummary {
     required this.subjects,
     required this.recentSessions,
     required this.weeklyActivity,
+    this.nextExam,
+    this.upcomingRevisions = const [],
+    this.syllabusProgressPercentage = 0.0,
   });
 
   factory DashboardSummary.fromJson(Map<String, dynamic> json) {
@@ -68,6 +76,16 @@ class DashboardSummary {
       weeklyActivity: json['weeklyActivity'] is List
           ? (json['weeklyActivity'] as List).map((w) => DashboardDayActivity.fromJson(w as Map<String, dynamic>)).toList()
           : [],
+      nextExam: json['nextExam'] is Map
+          ? ExamModel.fromJson(Map<String, dynamic>.from(json['nextExam'] as Map))
+          : null,
+      upcomingRevisions: json['upcomingRevisions'] is List
+          ? (json['upcomingRevisions'] as List)
+              .map((r) => RevisionModel.fromJson(Map<String, dynamic>.from(r as Map)))
+              .toList()
+          : [],
+      syllabusProgressPercentage:
+          (json['syllabusProgressPercentage'] as num?)?.toDouble() ?? 0.0,
     );
   }
 }

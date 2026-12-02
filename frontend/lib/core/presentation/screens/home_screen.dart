@@ -5,6 +5,7 @@ import '../../../features/dashboard/presentation/providers/dashboard_provider.da
 import '../../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../../features/tasks/presentation/screens/task_dashboard_screen.dart';
 import '../../../features/habits/presentation/screens/habit_dashboard_screen.dart';
+import '../../../features/planner/presentation/screens/planner_screen.dart';
 import '../../../features/timer/presentation/screens/timer_screen.dart';
 import '../../../features/profile/presentation/screens/profile_screen.dart';
 
@@ -33,11 +34,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         onNavigateToHabits: () => _onSelectIndex(2),
         onNavigateToTimer: () => _onSelectIndex(3),
         onNavigateToAnalytics: () => _onSelectIndex(4),
+        onNavigateToPlanner: () => _onSelectIndex(5),
       ),
       const TaskDashboardScreen(),
       const HabitDashboardScreen(),
       const TimerScreen(),
       const AnalyticsScreen(),
+      const PlannerScreen(),
       const ProfileScreen(),
     ];
 
@@ -79,6 +82,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 BottomNavigationBarItem(
                   icon: Icon(Icons.bar_chart_rounded),
                   label: 'Analytics',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.calendar_month_rounded),
+                  label: 'Planner',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.person_outline),
@@ -152,6 +159,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   NavigationRailDestination(
                     icon: Icon(Icons.bar_chart_rounded),
                     label: Text('Analytics'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.calendar_month_rounded),
+                    label: Text('Planner'),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.person_outline),

@@ -65,6 +65,38 @@ namespace MOT.Application.Tasks.Commands
                 {
                     await _gamificationService.AwardTaskXpAsync(userId, task, cancellationToken);
                     await _achievementService.EvaluateTaskAchievementsAsync(userId, cancellationToken);
+
+                    if (task.RecurrenceType != "None")
+                    {
+                        var baseDue = task.DueDate ?? DateTime.UtcNow;
+                        var nextDue = RecurrenceCalculator.ComputeNextDueDate(baseDue, task.RecurrenceType, task.RecurrenceDays);
+                        if (nextDue.HasValue && (!task.RecurrenceEndDate.HasValue || nextDue.Value <= task.RecurrenceEndDate.Value))
+                        {
+                            var alreadyExists = await _context.Tasks.AnyAsync(
+                                t => t.UserId == userId &&
+                                     !t.IsCompleted &&
+                                     t.Title == task.Title &&
+                                     t.DueDate == nextDue.Value,
+                                cancellationToken);
+                            if (!alreadyExists)
+                            {
+                                _context.Tasks.Add(new DailyTask
+                                {
+                                    UserId = userId,
+                                    Title = task.Title,
+                                    Description = task.Description,
+                                    SubjectId = task.SubjectId,
+                                    Priority = task.Priority,
+                                    DueDate = nextDue.Value,
+                                    RecurrenceType = task.RecurrenceType,
+                                    RecurrenceDays = task.RecurrenceDays,
+                                    RecurrenceEndDate = task.RecurrenceEndDate,
+                                    CreatedAt = DateTime.UtcNow,
+                                    IsCompleted = false
+                                });
+                            }
+                        }
+                    }
                 }
 
                 try

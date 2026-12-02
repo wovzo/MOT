@@ -19,6 +19,10 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<Subject> Subjects { get; set; }
     public DbSet<DailyGoal> DailyGoals { get; set; }
     public DbSet<PasswordResetOtp> PasswordResetOtps { get; set; }
+    public DbSet<Exam> Exams { get; set; }
+    public DbSet<SyllabusChapter> SyllabusChapters { get; set; }
+    public DbSet<SyllabusTopic> SyllabusTopics { get; set; }
+    public DbSet<RevisionSchedule> RevisionSchedules { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -43,6 +47,12 @@ public class AppDbContext : DbContext, IAppDbContext
                   .OnDelete(DeleteBehavior.SetNull);
 
             entity.HasIndex(e => e.SubjectId);
+            entity.Property(e => e.Priority).HasMaxLength(16).HasDefaultValue("Medium").IsRequired();
+            entity.Property(e => e.RecurrenceType).HasMaxLength(32).HasDefaultValue("None").IsRequired();
+            entity.Property(e => e.RecurrenceDays).HasMaxLength(32);
+            entity.Property(e => e.ClientTaskId).HasMaxLength(64);
+            entity.HasIndex(e => new { e.UserId, e.ClientTaskId }).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.DueDate });
         });
 
         modelBuilder.Entity<StudySession>(entity =>
@@ -230,6 +240,48 @@ public class AppDbContext : DbContext, IAppDbContext
                   .IsRequired();
             entity.HasIndex(e => e.Email);
             entity.HasIndex(e => new { e.Email, e.IsUsed, e.ExpiresAt });
+        });
+
+        modelBuilder.Entity<Exam>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasOne(e => e.Subject).WithMany().HasForeignKey(e => e.SubjectId).OnDelete(DeleteBehavior.SetNull);
+            entity.Property(e => e.Name).HasMaxLength(150).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(500);
+            entity.HasIndex(e => new { e.UserId, e.ExamDate });
+        });
+
+        modelBuilder.Entity<SyllabusChapter>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasOne(e => e.Subject).WithMany().HasForeignKey(e => e.SubjectId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.Property(e => e.Title).HasMaxLength(150).IsRequired();
+            entity.HasIndex(e => new { e.UserId, e.SubjectId, e.OrderIndex });
+        });
+
+        modelBuilder.Entity<SyllabusTopic>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasOne(e => e.Chapter).WithMany(c => c.Topics).HasForeignKey(e => e.ChapterId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(32).HasDefaultValue("NotStarted").IsRequired();
+            entity.HasIndex(e => new { e.ChapterId, e.OrderIndex });
+        });
+
+        modelBuilder.Entity<RevisionSchedule>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasOne(e => e.Subject).WithMany().HasForeignKey(e => e.SubjectId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Chapter).WithMany().HasForeignKey(e => e.ChapterId).OnDelete(DeleteBehavior.SetNull);
+            entity.HasOne(e => e.Topic).WithMany().HasForeignKey(e => e.TopicId).OnDelete(DeleteBehavior.SetNull);
+            entity.Property(e => e.Title).HasMaxLength(200).IsRequired();
+            entity.Property(e => e.ClientRevisionId).HasMaxLength(64);
+            entity.HasIndex(e => new { e.UserId, e.ClientRevisionId }).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.ScheduledAt });
         });
     }
 }

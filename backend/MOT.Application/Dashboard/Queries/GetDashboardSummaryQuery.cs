@@ -11,10 +11,13 @@ using MOT.Application.Common.Interfaces;
 using MOT.Application.DailyGoals.DTOs;
 using MOT.Application.Dashboard.DTOs;
 using MOT.Application.DTOs;
+using MOT.Application.Exams;
 using MOT.Application.Gamification.DTOs;
 using MOT.Application.Habits;
+using MOT.Application.Revisions;
 using MOT.Application.StudySessions;
 using MOT.Application.Subjects.DTOs;
+using MOT.Application.Syllabus;
 using MOT.Application.Tasks.Queries;
 using MOT.Domain.Gamification;
 
@@ -273,6 +276,42 @@ public class GetDashboardSummaryQueryHandler : IRequestHandler<GetDashboardSumma
             });
         }
 
+        // 9. Phase 5: Next Exam, Upcoming Revisions, Syllabus Progress
+        ExamDto? nextExamDto = null;
+        if (_context.Exams != null)
+        {
+            var nextExamEntity = await _context.Exams
+                .AsNoTracking()
+                .Include(e => e.Subject)
+                .Where(e => e.UserId == userId && !e.IsCompleted && e.ExamDate >= utcStart)
+                .OrderBy(e => e.ExamDate)
+                .FirstOrDefaultAsync(cancellationToken);
+            nextExamDto = nextExamEntity?.ToDto(offset, nowUtc);
+        }
+
+        var upcomingRevisionDtos = new List<RevisionDto>();
+        if (_context.RevisionSchedules != null)
+        {
+            var upcomingRevisions = await _context.RevisionSchedules
+                .AsNoTracking()
+                .Include(r => r.Subject)
+                .Where(r => r.UserId == userId && !r.IsCompleted)
+                .OrderBy(r => r.ScheduledAt)
+                .Take(5)
+                .ToListAsync(cancellationToken);
+            upcomingRevisionDtos = upcomingRevisions.Select(r => r.ToDto(nowUtc)).ToList();
+        }
+
+        double syllabusProgressPercentage = 0.0;
+        if (_context.SyllabusTopics != null)
+        {
+            var allTopics = await _context.SyllabusTopics
+                .AsNoTracking()
+                .Where(t => t.UserId == userId)
+                .ToListAsync(cancellationToken);
+            syllabusProgressPercentage = SyllabusProgressCalculator.CalculatePercentage(allTopics);
+        }
+
         return new DashboardSummaryDto
         {
             DailyGoal = dailyGoalDto,
@@ -283,7 +322,10 @@ public class GetDashboardSummaryQueryHandler : IRequestHandler<GetDashboardSumma
             Streak = streakDto,
             Subjects = subjects,
             RecentSessions = recentSessionDtos,
-            WeeklyActivity = weeklyActivity
+            WeeklyActivity = weeklyActivity,
+            NextExam = nextExamDto,
+            UpcomingRevisions = upcomingRevisionDtos,
+            SyllabusProgressPercentage = syllabusProgressPercentage
         };
     }
 }

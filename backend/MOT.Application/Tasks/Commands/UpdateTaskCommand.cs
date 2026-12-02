@@ -19,6 +19,12 @@ namespace MOT.Application.Tasks.Commands
         public string Title { get; set; } = string.Empty;
         public string? Description { get; set; }
         public bool? IsCompleted { get; set; }
+        public Guid? SubjectId { get; set; }
+        public string? Priority { get; set; }
+        public DateTime? DueDate { get; set; }
+        public string? RecurrenceType { get; set; }
+        public string? RecurrenceDays { get; set; }
+        public DateTime? RecurrenceEndDate { get; set; }
     }
 
     public class UpdateTaskCommandHandler : IRequestHandler<UpdateTaskCommand, DailyTaskDto>
@@ -59,6 +65,15 @@ namespace MOT.Application.Tasks.Commands
                 var wasCompleted = task.IsCompleted;
                 task.Title = request.Title;
                 task.Description = request.Description;
+                task.SubjectId = request.SubjectId;
+                if (!string.IsNullOrWhiteSpace(request.Priority))
+                    task.Priority = request.Priority.Trim();
+                if (request.DueDate.HasValue)
+                    task.DueDate = request.DueDate.Value.ToUniversalTime();
+                if (!string.IsNullOrWhiteSpace(request.RecurrenceType))
+                    task.RecurrenceType = request.RecurrenceType.Trim();
+                task.RecurrenceDays = request.RecurrenceDays;
+                task.RecurrenceEndDate = request.RecurrenceEndDate?.ToUniversalTime();
 
                 if (request.IsCompleted.HasValue)
                 {
@@ -86,7 +101,20 @@ namespace MOT.Application.Tasks.Commands
                     }
                 }
 
-                return new DailyTaskDto(task.Id, task.Title, task.Description, task.IsCompleted, task.CreatedAt);
+                return new DailyTaskDto(
+                    task.Id,
+                    task.Title,
+                    task.Description,
+                    task.IsCompleted,
+                    task.CreatedAt,
+                    task.SubjectId,
+                    task.Subject?.Name,
+                    task.Priority,
+                    task.DueDate,
+                    task.RecurrenceType,
+                    task.RecurrenceDays,
+                    task.RecurrenceEndDate,
+                    task.ClientTaskId);
             }
         }
     }

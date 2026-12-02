@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../data/models/daily_task.dart';
 import '../providers/tasks_provider.dart';
 import '../../../dashboard/presentation/providers/dashboard_provider.dart';
+import '../../../subjects/presentation/providers/subjects_provider.dart';
 
 class TaskDashboardScreen extends ConsumerStatefulWidget {
   const TaskDashboardScreen({super.key});
@@ -12,10 +13,18 @@ class TaskDashboardScreen extends ConsumerStatefulWidget {
 }
 
 class _TaskDashboardScreenState extends ConsumerState<TaskDashboardScreen> {
+  String _statusFilter = 'All';
+  String _priorityFilter = 'All';
+
   void _showTaskSheet({DailyTask? task}) {
     final isEditing = task != null;
     final titleController = TextEditingController(text: task?.title ?? '');
     final descController = TextEditingController(text: task?.description ?? '');
+    String priority = task?.priority ?? 'Medium';
+    String recurrence = task?.recurrenceType ?? 'None';
+    String? subjectId = task?.subjectId;
+    DateTime? dueDate = task?.dueDate;
+    final subjects = ref.read(subjectsProvider).valueOrNull ?? [];
 
     showModalBottomSheet(
       context: context,
@@ -24,70 +33,172 @@ class _TaskDashboardScreenState extends ConsumerState<TaskDashboardScreen> {
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
-      builder: (sheetContext) => Padding(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(sheetContext).viewInsets.bottom + 20,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              isEditing ? 'Edit Task' : 'Add New Task',
-              style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
-            ),
-            const SizedBox(height: 16),
-            TextField(
-              controller: titleController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                labelText: 'Task Title',
-                labelStyle: const TextStyle(color: Colors.white54),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Colors.white24),
-                  borderRadius: BorderRadius.circular(12),
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+            left: 20,
+            right: 20,
+            top: 20,
+          ),
+          child: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Text(
+                  isEditing ? 'Edit Task' : 'Add New Task',
+                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.bold, color: Colors.white),
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFF6C5CE7)),
-                  borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 16),
+                TextField(
+                  controller: titleController,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: 'Task Title',
+                    labelStyle: const TextStyle(color: Colors.white54),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Colors.white24),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Color(0xFF6C5CE7)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: descController,
-              style: const TextStyle(color: Colors.white),
-              decoration: InputDecoration(
-                labelText: 'Description (Optional)',
-                labelStyle: const TextStyle(color: Colors.white54),
-                enabledBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Colors.white24),
-                  borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 12),
+                TextField(
+                  controller: descController,
+                  style: const TextStyle(color: Colors.white),
+                  decoration: InputDecoration(
+                    labelText: 'Description (Optional)',
+                    labelStyle: const TextStyle(color: Colors.white54),
+                    enabledBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Colors.white24),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    focusedBorder: OutlineInputBorder(
+                      borderSide: const BorderSide(color: Color(0xFF6C5CE7)),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                  maxLines: 2,
                 ),
-                focusedBorder: OutlineInputBorder(
-                  borderSide: const BorderSide(color: Color(0xFF6C5CE7)),
-                  borderRadius: BorderRadius.circular(12),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: priority,
+                        dropdownColor: const Color(0xFF1E1A38),
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'Priority',
+                          labelStyle: TextStyle(color: Colors.white54),
+                          enabledBorder: OutlineInputBorder(
+                            borderSide: BorderSide(color: Colors.white24),
+                          ),
+                        ),
+                        items: ['Low', 'Medium', 'High']
+                            .map((p) => DropdownMenuItem(value: p, child: Text(p)))
+                            .toList(),
+                        onChanged: (v) => setSheetState(() => priority = v ?? 'Medium'),
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: DropdownButtonFormField<String>(
+                        initialValue: recurrence,
+                        dropdownColor: const Color(0xFF1E1A38),
+                        style: const TextStyle(color: Colors.white),
+                        decoration: const InputDecoration(
+                          labelText: 'Repeat',
+                          labelStyle: TextStyle(color: Colors.white54),
+                          enabledBorder: OutlineInputBorder(
+                            borderSide: BorderSide(color: Colors.white24),
+                          ),
+                        ),
+                        items: ['None', 'Daily', 'Weekly', 'Monthly']
+                            .map((r) => DropdownMenuItem(value: r, child: Text(r)))
+                            .toList(),
+                        onChanged: (v) => setSheetState(() => recurrence = v ?? 'None'),
+                      ),
+                    ),
+                  ],
                 ),
-              ),
-              maxLines: 3,
-            ),
-            const SizedBox(height: 20),
-            ElevatedButton(
-              onPressed: () async {
-                final title = titleController.text.trim();
-                if (title.isEmpty) return;
-                Navigator.pop(sheetContext);
+                const SizedBox(height: 12),
+                if (subjects.isNotEmpty) ...[
+                  DropdownButtonFormField<String?>(
+                    initialValue: subjects.any((s) => s.id == subjectId) ? subjectId : null,
+                    dropdownColor: const Color(0xFF1E1A38),
+                    style: const TextStyle(color: Colors.white),
+                    decoration: const InputDecoration(
+                      labelText: 'Subject (Optional)',
+                      labelStyle: TextStyle(color: Colors.white54),
+                      enabledBorder: OutlineInputBorder(
+                        borderSide: BorderSide(color: Colors.white24),
+                      ),
+                    ),
+                    items: [
+                      const DropdownMenuItem<String?>(value: null, child: Text('None')),
+                      ...subjects.map((s) => DropdownMenuItem<String?>(value: s.id, child: Text(s.name))),
+                    ],
+                    onChanged: (v) => setSheetState(() => subjectId = v),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+                OutlinedButton.icon(
+                  icon: const Icon(Icons.event, color: Color(0xFF00D9C0)),
+                  label: Text(
+                    dueDate == null
+                        ? 'Set Due Date (Optional)'
+                        : 'Due: ${dueDate!.year}-${dueDate!.month.toString().padLeft(2, '0')}-${dueDate!.day.toString().padLeft(2, '0')}',
+                    style: const TextStyle(color: Colors.white),
+                  ),
+                  onPressed: () async {
+                    final picked = await showDatePicker(
+                      context: ctx,
+                      initialDate: dueDate ?? DateTime.now(),
+                      firstDate: DateTime.now().subtract(const Duration(days: 30)),
+                      lastDate: DateTime.now().add(const Duration(days: 730)),
+                    );
+                    if (picked != null) {
+                      setSheetState(() {
+                        dueDate = DateTime(picked.year, picked.month, picked.day, 18, 0);
+                      });
+                    }
+                  },
+                ),
+                const SizedBox(height: 20),
+                ElevatedButton(
+                  onPressed: () async {
+                    final title = titleController.text.trim();
+                    if (title.isEmpty) return;
+                    Navigator.pop(ctx);
 
-                try {
-                  final repo = ref.read(taskRepositoryProvider);
-                  if (isEditing) {
-                    await repo.updateTask(task.id, title, descController.text.trim());
-                  } else {
-                    await repo.createTask(title, descController.text.trim());
-                  }
+                    try {
+                      final repo = ref.read(taskRepositoryProvider);
+                      if (isEditing) {
+                        await repo.updateTask(
+                          task.id,
+                          title,
+                          descController.text.trim(),
+                          subjectId: subjectId,
+                          priority: priority,
+                          dueDate: dueDate,
+                          recurrenceType: recurrence,
+                        );
+                      } else {
+                        await repo.createTask(
+                          title,
+                          descController.text.trim(),
+                          subjectId: subjectId,
+                          priority: priority,
+                          dueDate: dueDate,
+                          recurrenceType: recurrence,
+                        );
+                      }
                   ref.invalidate(tasksProvider);
                   ref.invalidate(dashboardSummaryProvider);
                 } catch (e) {
@@ -111,6 +222,8 @@ class _TaskDashboardScreenState extends ConsumerState<TaskDashboardScreen> {
             ),
           ],
         ),
+        ),
+      ),
       ),
     );
   }
@@ -210,22 +323,76 @@ class _TaskDashboardScreenState extends ConsumerState<TaskDashboardScreen> {
             ),
           ),
         ),
-        data: (tasks) {
-          if (tasks.isEmpty) {
-            return const Center(
-              child: Text(
-                'No tasks for today. Add one!',
-                style: TextStyle(color: Colors.white54, fontSize: 16),
-              ),
-            );
-          }
+        data: (allTasks) {
+          final tasks = allTasks.where((t) {
+            if (_statusFilter == 'Pending' && t.isCompleted) return false;
+            if (_statusFilter == 'Completed' && !t.isCompleted) return false;
+            if (_statusFilter == 'Overdue' && !t.isOverdue) return false;
+            if (_priorityFilter != 'All' && t.priority != _priorityFilter) {
+              return false;
+            }
+            return true;
+          }).toList();
 
-          return RefreshIndicator(
-            onRefresh: () async => ref.refresh(tasksProvider.future),
-            child: ListView.builder(
-              itemCount: tasks.length,
-              itemBuilder: (context, index) {
-                final task = tasks[index];
+          return Column(
+            children: [
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
+                child: Row(
+                  children: [
+                    ...['All', 'Pending', 'Completed', 'Overdue'].map((s) {
+                      final selected = _statusFilter == s;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(s),
+                          selected: selected,
+                          selectedColor: const Color(0xFF6C5CE7),
+                          backgroundColor: const Color(0xFF1E1A38),
+                          labelStyle: TextStyle(
+                            color: selected ? Colors.white : Colors.white70,
+                            fontSize: 12,
+                          ),
+                          onSelected: (_) => setState(() => _statusFilter = s),
+                        ),
+                      );
+                    }),
+                    const SizedBox(width: 8),
+                    ...['All', 'High', 'Medium', 'Low'].map((p) {
+                      final selected = _priorityFilter == p;
+                      return Padding(
+                        padding: const EdgeInsets.only(right: 6),
+                        child: ChoiceChip(
+                          label: Text(p == 'All' ? 'Any Priority' : p),
+                          selected: selected,
+                          selectedColor: const Color(0xFF00D9C0),
+                          backgroundColor: const Color(0xFF1E1A38),
+                          labelStyle: TextStyle(
+                            color: selected ? Colors.black : Colors.white70,
+                            fontSize: 12,
+                          ),
+                          onSelected: (_) => setState(() => _priorityFilter = p),
+                        ),
+                      );
+                    }),
+                  ],
+                ),
+              ),
+              Expanded(
+                child: tasks.isEmpty
+                    ? const Center(
+                        child: Text(
+                          'No tasks match the current filter.',
+                          style: TextStyle(color: Colors.white54, fontSize: 16),
+                        ),
+                      )
+                    : RefreshIndicator(
+                        onRefresh: () async => ref.refresh(tasksProvider.future),
+                        child: ListView.builder(
+                          itemCount: tasks.length,
+                          itemBuilder: (context, index) {
+                            final task = tasks[index];
                 return Dismissible(
                   key: Key(task.id),
                   direction: DismissDirection.endToStart,
@@ -320,8 +487,11 @@ class _TaskDashboardScreenState extends ConsumerState<TaskDashboardScreen> {
                 );
               },
             ),
-          );
-        },
+            ),
+          ),
+        ],
+      );
+    },
       ),
       floatingActionButton: FloatingActionButton(
         onPressed: () => _showTaskSheet(),

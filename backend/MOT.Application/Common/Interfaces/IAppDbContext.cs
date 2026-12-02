@@ -16,6 +16,10 @@ public interface IAppDbContext
     DbSet<Subject> Subjects { get; }
     DbSet<DailyGoal> DailyGoals { get; }
     DbSet<PasswordResetOtp> PasswordResetOtps { get; }
+    DbSet<Exam> Exams { get; }
+    DbSet<SyllabusChapter> SyllabusChapters { get; }
+    DbSet<SyllabusTopic> SyllabusTopics { get; }
+    DbSet<RevisionSchedule> RevisionSchedules { get; }
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

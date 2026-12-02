@@ -17,4 +17,12 @@ public class DailyTask
     // Optional Subject association
     public Guid? SubjectId { get; set; }
     public Subject? Subject { get; set; }
+
+    // Phase 5: Planner, Priority & Recurrence
+    public string Priority { get; set; } = "Medium"; // Low, Medium, High
+    public DateTime? DueDate { get; set; }
+    public string RecurrenceType { get; set; } = "None"; // None, Daily, Weekly, SelectedWeekdays, Monthly
+    public string? RecurrenceDays { get; set; } // e.g. "1,3,5" (ISO DayOfWeek 1=Mon..7=Sun)
+    public DateTime? RecurrenceEndDate { get; set; }
+    public string? ClientTaskId { get; set; }
 }
