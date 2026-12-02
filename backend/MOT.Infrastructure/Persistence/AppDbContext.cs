@@ -71,6 +71,21 @@ public class AppDbContext : DbContext, IAppDbContext
                   .HasDefaultValue(false);
             entity.Property(e => e.AccumulatedSeconds)
                   .HasDefaultValue(0);
+
+            entity.Property(e => e.StudyMode)
+                  .HasMaxLength(32)
+                  .HasDefaultValue("Normal")
+                  .IsRequired();
+            entity.Property(e => e.AccumulatedBreakSeconds)
+                  .HasDefaultValue(0);
+            entity.Property(e => e.PausedDurationSeconds)
+                  .HasDefaultValue(0);
+            entity.Property(e => e.IsCancelled)
+                  .HasDefaultValue(false);
+            entity.Property(e => e.ClientSessionId)
+                  .HasMaxLength(64);
+            entity.HasIndex(e => new { e.UserId, e.ClientSessionId })
+                  .IsUnique();
         });
 
         modelBuilder.Entity<Subject>(entity =>

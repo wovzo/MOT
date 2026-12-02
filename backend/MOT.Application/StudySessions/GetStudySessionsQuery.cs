@@ -31,7 +31,7 @@ namespace MOT.Application.StudySessions
                 throw new UnauthorizedAccessException();
             
             return await _context.StudySessions
-                .Where(s => s.UserId == userId)
+                .Where(s => s.UserId == userId && !s.IsCancelled)
                 .OrderByDescending(s => s.StartTime)
                 .Select(session => new StudySessionDto
                 {
@@ -45,8 +45,16 @@ namespace MOT.Application.StudySessions
                     IsCompleted = session.IsCompleted,
                     IsPaused = session.IsPaused,
                     LastPausedAt = session.LastPausedAt,
+                    LastResumedAt = session.LastResumedAt,
                     AccumulatedSeconds = session.AccumulatedSeconds,
-                    ElapsedSeconds = session.AccumulatedSeconds > 0 ? session.AccumulatedSeconds : session.DurationMinutes * 60
+                    ElapsedSeconds = session.AccumulatedSeconds > 0 ? session.AccumulatedSeconds : session.DurationMinutes * 60,
+                    StudyMode = session.StudyMode,
+                    TargetDurationSeconds = session.TargetDurationSeconds,
+                    BreakDurationSeconds = session.BreakDurationSeconds,
+                    AccumulatedBreakSeconds = session.AccumulatedBreakSeconds,
+                    PausedDurationSeconds = session.PausedDurationSeconds,
+                    IsCancelled = session.IsCancelled,
+                    ClientSessionId = session.ClientSessionId
                 })
                 .ToListAsync(cancellationToken);
         }

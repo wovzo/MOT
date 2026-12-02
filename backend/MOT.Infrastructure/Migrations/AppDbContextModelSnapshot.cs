@@ -214,6 +214,11 @@ namespace MOT.Infrastructure.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("char(36)");
 
+                    b.Property<int>("AccumulatedBreakSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<int>("AccumulatedSeconds")
                         .ValueGeneratedOnAdd()
                         .HasColumnType("int")
@@ -222,11 +227,23 @@ namespace MOT.Infrastructure.Migrations
                     b.Property<Guid?>("ActiveUserId")
                         .HasColumnType("char(36)");
 
+                    b.Property<int?>("BreakDurationSeconds")
+                        .HasColumnType("int");
+
+                    b.Property<string>("ClientSessionId")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
                     b.Property<int>("DurationMinutes")
                         .HasColumnType("int");
 
                     b.Property<DateTime?>("EndTime")
                         .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsCancelled")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("tinyint(1)")
+                        .HasDefaultValue(false);
 
                     b.Property<bool>("IsCompleted")
                         .HasColumnType("tinyint(1)");
@@ -242,11 +259,26 @@ namespace MOT.Infrastructure.Migrations
                     b.Property<DateTime?>("LastResumedAt")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<int>("PausedDurationSeconds")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("int")
+                        .HasDefaultValue(0);
+
                     b.Property<DateTime>("StartTime")
                         .HasColumnType("datetime(6)");
 
+                    b.Property<string>("StudyMode")
+                        .IsRequired()
+                        .ValueGeneratedOnAdd()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)")
+                        .HasDefaultValue("Normal");
+
                     b.Property<Guid?>("SubjectId")
                         .HasColumnType("char(36)");
+
+                    b.Property<int?>("TargetDurationSeconds")
+                        .HasColumnType("int");
 
                     b.Property<string>("Title")
                         .IsRequired()
@@ -263,6 +295,9 @@ namespace MOT.Infrastructure.Migrations
                     b.HasIndex("SubjectId");
 
                     b.HasIndex("UserId");
+
+                    b.HasIndex("UserId", "ClientSessionId")
+                        .IsUnique();
 
                     b.ToTable("StudySessions");
                 });

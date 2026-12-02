@@ -47,6 +47,10 @@ public class ResumeStudySessionCommandHandler : IRequestHandler<ResumeStudySessi
             // Idempotent: only transition to running if currently paused
             if (session.IsPaused)
             {
+                if (session.LastPausedAt.HasValue)
+                {
+                    session.PausedDurationSeconds += Math.Max(0, (int)(now - session.LastPausedAt.Value).TotalSeconds);
+                }
                 session.IsPaused = false;
                 session.LastResumedAt = now;
                 session.LastPausedAt = null;

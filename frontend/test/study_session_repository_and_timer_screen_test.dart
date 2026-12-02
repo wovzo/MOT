@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mind_on_track/core/network_client.dart';
 import 'package:mind_on_track/features/timer/data/models/study_session_model.dart';
 import 'package:mind_on_track/features/timer/data/repositories/study_session_repository.dart';
@@ -112,7 +113,7 @@ class FakeStudySessionRepository extends StudySessionRepository {
   }
 
   @override
-  Future<StudySession> endSession(String id) async {
+  Future<StudySession> endSession(String id, {int? accumulatedBreakSeconds}) async {
     endCalled = true;
     final ended = StudySession(
       id: id,
@@ -129,9 +130,23 @@ class FakeStudySessionRepository extends StudySessionRepository {
     activeSession = null;
     return ended;
   }
+
+  @override
+  Future<List<SubjectStudyTotal>> getSubjectTotals() async => [];
+
+  @override
+  Future<SyncFlushResult> flushPendingSync() async =>
+      const SyncFlushResult(syncedCount: 0, remainingCount: 0);
+
+  @override
+  Future<int> getPendingSyncCount() async => 0;
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('StudySessionRepository Tests', () {
     test('pauseSession sends POST to /studysessions/{id}/pause and returns updated session', () async {
       String? requestedPath;

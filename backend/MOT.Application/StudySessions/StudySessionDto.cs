@@ -14,7 +14,15 @@ namespace MOT.Application.StudySessions
         public bool IsCompleted { get; set; }
         public bool IsPaused { get; set; }
         public DateTime? LastPausedAt { get; set; }
+        public DateTime? LastResumedAt { get; set; }
         public int AccumulatedSeconds { get; set; }
         public int ElapsedSeconds { get; set; }
+        public string StudyMode { get; set; } = "Normal";
+        public int? TargetDurationSeconds { get; set; }
+        public int? BreakDurationSeconds { get; set; }
+        public int AccumulatedBreakSeconds { get; set; }
+        public int PausedDurationSeconds { get; set; }
+        public bool IsCancelled { get; set; }
+        public string? ClientSessionId { get; set; }
     }
 }

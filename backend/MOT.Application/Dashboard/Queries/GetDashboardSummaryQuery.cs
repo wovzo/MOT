@@ -154,7 +154,7 @@ public class GetDashboardSummaryQueryHandler : IRequestHandler<GetDashboardSumma
             .OrderBy(h => h.CreatedAt)
             .ToListAsync(cancellationToken);
 
-        var habitToday = DateTime.UtcNow.Date;
+        var habitToday = targetDate;
         var habitDtos = habits.Select(h => HabitStreakCalculator.ToDto(h, habitToday)).ToList();
         var totalHabits = habitDtos.Count;
         var completedHabitsToday = habitDtos.Count(h => h.IsCompletedToday);

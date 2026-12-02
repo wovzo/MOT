@@ -154,11 +154,15 @@ namespace MOT.Api.Controllers
         }
 
         [HttpPost("{id}/end")]
-        public async Task<IActionResult> EndSession(Guid id)
+        public async Task<IActionResult> EndSession(Guid id, [FromBody] EndSessionRequest? request = null)
         {
             try
             {
-                var session = await _mediator.Send(new EndStudySessionCommand { SessionId = id });
+                var session = await _mediator.Send(new EndStudySessionCommand
+                {
+                    SessionId = id,
+                    AccumulatedBreakSeconds = request?.AccumulatedBreakSeconds
+                });
                 return Ok(session);
             }
             catch (StudySessionNotFoundException ex)
@@ -180,5 +184,84 @@ namespace MOT.Api.Controllers
                 return StatusCode(500, new { Error = "An unexpected error occurred while ending study session." });
             }
         }
+
+        [HttpPost("{id}/cancel")]
+        public async Task<IActionResult> CancelSession(Guid id)
+        {
+            try
+            {
+                var session = await _mediator.Send(new CancelStudySessionCommand { SessionId = id });
+                return Ok(session);
+            }
+            catch (StudySessionNotFoundException ex)
+            {
+                return NotFound(new { Error = ex.Message });
+            }
+            catch (InvalidStudySessionStateException ex)
+            {
+                return BadRequest(new { Error = ex.Message });
+            }
+            catch (FluentValidation.ValidationException ex)
+            {
+                var errors = ex.Errors.Select(e => e.ErrorMessage).ToList();
+                return BadRequest(new { Error = errors.FirstOrDefault() ?? "Validation failed.", Errors = errors });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while cancelling study session {SessionId}.", id);
+                return StatusCode(500, new { Error = "An unexpected error occurred while cancelling study session." });
+            }
+        }
+
+        [HttpPost("sync")]
+        public async Task<IActionResult> SyncOfflineSession([FromBody] SyncOfflineStudySessionCommand command)
+        {
+            try
+            {
+                var session = await _mediator.Send(command);
+                return Ok(session);
+            }
+            catch (ActiveStudySessionAlreadyExistsException ex)
+            {
+                return Conflict(new { Error = ex.Message });
+            }
+            catch (SubjectNotFoundException ex)
+            {
+                return NotFound(new { Error = ex.Message });
+            }
+            catch (FluentValidation.ValidationException ex)
+            {
+                var errors = ex.Errors.Select(e => e.ErrorMessage).ToList();
+                return BadRequest(new { Error = errors.FirstOrDefault() ?? "Validation failed.", Errors = errors });
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while syncing offline study session.");
+                return StatusCode(500, new { Error = "An unexpected error occurred while syncing offline study session." });
+            }
+        }
+
+        [HttpGet("subject-totals")]
+        public async Task<IActionResult> GetSubjectTotals([FromQuery] int? timeZoneOffsetMinutes = null)
+        {
+            try
+            {
+                var totals = await _mediator.Send(new GetSubjectStudyTotalsQuery
+                {
+                    TimeZoneOffsetMinutes = timeZoneOffsetMinutes
+                });
+                return Ok(totals);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "An unexpected error occurred while retrieving subject study totals.");
+                return StatusCode(500, new { Error = "An unexpected error occurred while retrieving subject study totals." });
+            }
+        }
+    }
+
+    public class EndSessionRequest
+    {
+        public int? AccumulatedBreakSeconds { get; set; }
     }
 }

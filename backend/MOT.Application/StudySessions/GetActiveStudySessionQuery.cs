@@ -31,7 +31,7 @@ namespace MOT.Application.StudySessions
 
             var session = await _context.StudySessions
                 .Include(s => s.Subject)
-                .Where(s => s.UserId == userId && !s.IsCompleted)
+                .Where(s => s.UserId == userId && !s.IsCompleted && !s.IsCancelled)
                 .OrderByDescending(s => s.StartTime)
                 .FirstOrDefaultAsync(cancellationToken);
 

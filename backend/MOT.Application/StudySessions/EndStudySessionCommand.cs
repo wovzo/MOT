@@ -15,6 +15,7 @@ namespace MOT.Application.StudySessions
     public class EndStudySessionCommand : IRequest<StudySessionDto>
     {
         public Guid SessionId { get; set; }
+        public int? AccumulatedBreakSeconds { get; set; }
     }
 
     public class EndStudySessionCommandHandler : IRequestHandler<EndStudySessionCommand, StudySessionDto>
@@ -54,11 +55,23 @@ namespace MOT.Application.StudySessions
                 {
                     var now = DateTime.UtcNow;
 
+                    if (session.IsCancelled)
+                        throw new InvalidStudySessionStateException("Cannot end a study session that has been cancelled.");
+
                     if (!session.IsPaused)
                     {
                         var resumedAt = session.LastResumedAt ?? session.StartTime;
                         var activeElapsed = Math.Max(0, (int)(now - resumedAt).TotalSeconds);
                         session.AccumulatedSeconds += activeElapsed;
+                    }
+                    else if (session.LastPausedAt.HasValue)
+                    {
+                        session.PausedDurationSeconds += Math.Max(0, (int)(now - session.LastPausedAt.Value).TotalSeconds);
+                    }
+
+                    if (request.AccumulatedBreakSeconds.HasValue && request.AccumulatedBreakSeconds.Value >= 0)
+                    {
+                        session.AccumulatedBreakSeconds = Math.Max(session.AccumulatedBreakSeconds, request.AccumulatedBreakSeconds.Value);
                     }
 
                     session.EndTime = now;

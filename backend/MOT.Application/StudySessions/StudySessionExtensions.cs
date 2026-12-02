@@ -39,8 +39,16 @@ public static class StudySessionExtensions
             IsCompleted = session.IsCompleted,
             IsPaused = session.IsPaused,
             LastPausedAt = session.LastPausedAt,
+            LastResumedAt = session.LastResumedAt,
             AccumulatedSeconds = session.AccumulatedSeconds,
-            ElapsedSeconds = elapsedSeconds
+            ElapsedSeconds = elapsedSeconds,
+            StudyMode = string.IsNullOrWhiteSpace(session.StudyMode) ? "Normal" : session.StudyMode,
+            TargetDurationSeconds = session.TargetDurationSeconds,
+            BreakDurationSeconds = session.BreakDurationSeconds,
+            AccumulatedBreakSeconds = session.AccumulatedBreakSeconds,
+            PausedDurationSeconds = session.PausedDurationSeconds,
+            IsCancelled = session.IsCancelled,
+            ClientSessionId = session.ClientSessionId
         };
     }
 }

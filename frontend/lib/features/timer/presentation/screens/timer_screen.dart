@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/network_client.dart';
+import '../../data/local/timer_local_store.dart';
 import '../../data/models/study_session_model.dart';
 import '../../data/repositories/study_session_repository.dart';
 import '../../../daily_goals/presentation/screens/daily_goals_screen.dart';
@@ -16,22 +17,33 @@ class TimerScreen extends ConsumerStatefulWidget {
   ConsumerState<TimerScreen> createState() => _TimerScreenState();
 }
 
-class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingObserver {
+class _TimerScreenState extends ConsumerState<TimerScreen>
+    with WidgetsBindingObserver {
   late final StudySessionRepository _repository;
   List<StudySession> _sessions = [];
+  List<SubjectStudyTotal> _subjectTotals = [];
   bool _isLoading = true;
   bool _isActionLoading = false;
+  int _pendingSyncCount = 0;
+  bool _authExpiredForSync = false;
 
   StudySession? _activeSession;
   Timer? _timer;
   int _elapsedSeconds = 0;
   bool _isRunning = false;
-  bool _isPomodoro = false;
-  static const int _pomodoroDuration = 25 * 60; // 25 minutes
+
+  // Study Modes: Normal, Pomodoro, DeepFocus, Exam
+  String _selectedMode = 'Normal';
+  int _pomodoroMinutes = 25;
+  int _pomodoroBreakMinutes = 5;
+
+  // Break tracking (Pomodoro)
+  TimerBreakState _breakState = const TimerBreakState();
+  int _breakRemainingSeconds = 0;
 
   String? _selectedSubjectId;
-
-  final TextEditingController _titleController = TextEditingController(text: "Focus Session");
+  final TextEditingController _titleController =
+      TextEditingController(text: 'Focus Session');
 
   @override
   void initState() {
@@ -51,9 +63,53 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state == AppLifecycleState.resumed && _activeSession != null) {
+    if (state == AppLifecycleState.resumed) {
+      _recalculateFromTimestamps();
       _syncActiveSession();
+      _flushSyncQueue();
     }
+  }
+
+  void _recalculateFromTimestamps() {
+    if (!mounted) return;
+    if (_breakState.isOnBreak) {
+      final elapsedBreak = _breakState.computeCurrentBreakElapsed();
+      final rem = _breakState.breakDurationSeconds - elapsedBreak;
+      setState(() {
+        _breakRemainingSeconds = rem > 0 ? rem : 0;
+      });
+      return;
+    }
+    if (_activeSession == null) return;
+    final actual = _activeSession!.computeElapsedSeconds();
+    setState(() {
+      _elapsedSeconds = _computeDisplaySeconds(_activeSession!, actual);
+    });
+  }
+
+  int _computeDisplaySeconds(StudySession session, int actualElapsed) {
+    if (session.studyMode == 'Pomodoro' &&
+        session.targetDurationSeconds != null &&
+        session.targetDurationSeconds! > 0) {
+      final remaining = session.targetDurationSeconds! - actualElapsed;
+      return remaining > 0 ? remaining : 0;
+    }
+    return actualElapsed;
+  }
+
+  Future<void> _flushSyncQueue() async {
+    try {
+      final result = await _repository.flushPendingSync();
+      final count = await _repository.getPendingSyncCount();
+      if (!mounted) return;
+      setState(() {
+        _pendingSyncCount = count;
+        _authExpiredForSync = result.authExpired;
+      });
+      if (result.syncedCount > 0) {
+        _loadSessions(skipFlush: true);
+      }
+    } catch (_) {}
   }
 
   Future<void> _syncActiveSession() async {
@@ -62,12 +118,14 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
       final active = await _repository.getActiveSession();
       if (!mounted) return;
       if (active != null) {
+        final actual = active.computeElapsedSeconds();
         setState(() {
           _activeSession = active;
-          _elapsedSeconds = active.elapsedSeconds;
-          _isRunning = !active.isPaused;
+          _selectedMode = active.studyMode;
+          _elapsedSeconds = _computeDisplaySeconds(active, actual);
+          _isRunning = !active.isPaused && !_breakState.isOnBreak;
         });
-        if (_isRunning) {
+        if (_isRunning || _breakState.isOnBreak) {
           _startTimer();
         } else {
           _timer?.cancel();
@@ -79,22 +137,30 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
           _isRunning = false;
         });
         _timer?.cancel();
-        _loadSessions();
+        _loadSessions(skipFlush: true);
       }
-    } catch (_) {
-      // Gracefully ignore sync errors in background/lifecycle transitions
-    }
+    } catch (_) {}
   }
 
-  Future<void> _loadSessions() async {
+  Future<void> _loadSessions({bool skipFlush = false}) async {
     try {
+      if (!skipFlush) {
+        final syncRes = await _repository.flushPendingSync();
+        _authExpiredForSync = syncRes.authExpired;
+      }
       final activeSession = await _repository.getActiveSession();
       final sessions = await _repository.getStudySessions();
+      final pendingCount = await _repository.getPendingSyncCount();
+      final breakState = await _repository.localStore.getBreakState();
+      final totals = await _repository.getSubjectTotals();
 
       if (!mounted) return;
 
       setState(() {
         _sessions = sessions;
+        _pendingSyncCount = pendingCount;
+        _breakState = breakState;
+        _subjectTotals = totals;
         _isLoading = false;
 
         if (activeSession != null) {
@@ -102,13 +168,21 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
           _activeSession = activeSession;
           _titleController.text = activeSession.title;
           _selectedSubjectId = activeSession.subjectId;
-          
-          _isPomodoro = false;
-          _elapsedSeconds = activeSession.elapsedSeconds;
-          _isRunning = !activeSession.isPaused;
-          
-          if (_isRunning) {
+          _selectedMode = activeSession.studyMode;
+          final actual = activeSession.computeElapsedSeconds();
+          _elapsedSeconds = _computeDisplaySeconds(activeSession, actual);
+
+          if (breakState.isOnBreak) {
+            final rem = breakState.breakDurationSeconds -
+                breakState.computeCurrentBreakElapsed();
+            _breakRemainingSeconds = rem > 0 ? rem : 0;
+            _isRunning = false;
             _startTimer();
+          } else {
+            _isRunning = !activeSession.isPaused;
+            if (_isRunning) {
+              _startTimer();
+            }
           }
         }
       });
@@ -132,20 +206,41 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
       return;
     }
 
+    final targetSecs =
+        _selectedMode == 'Pomodoro' ? _pomodoroMinutes * 60 : null;
+    final breakSecs =
+        _selectedMode == 'Pomodoro' ? _pomodoroBreakMinutes * 60 : null;
+
     setState(() => _isActionLoading = true);
     try {
       final session = await _repository.startSession(
         title,
         subjectId: _selectedSubjectId,
+        studyMode: _selectedMode,
+        targetDurationSeconds: targetSecs,
+        breakDurationSeconds: breakSecs,
       );
       if (!mounted) return;
+      final actual = session.computeElapsedSeconds();
       setState(() {
         _timer?.cancel();
         _activeSession = session;
-        _elapsedSeconds = _isPomodoro ? _pomodoroDuration : session.elapsedSeconds;
+        _breakState = const TimerBreakState();
+        _elapsedSeconds = _computeDisplaySeconds(session, actual);
         _isRunning = true;
       });
       _startTimer();
+    } on ActiveSessionConflictException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(e.message),
+          action: SnackBarAction(
+            label: 'LOAD ACTIVE',
+            onPressed: () => _loadSessions(skipFlush: true),
+          ),
+        ),
+      );
     } catch (e) {
       if (!mounted) return;
       final message = e.toString().replaceFirst('Exception: ', '');
@@ -160,25 +255,29 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
   }
 
   Future<void> _togglePause() async {
-    if (_activeSession == null || _isActionLoading) return;
+    if (_activeSession == null || _isActionLoading || _breakState.isOnBreak) {
+      return;
+    }
     setState(() => _isActionLoading = true);
     try {
       if (_isRunning) {
         final updated = await _repository.pauseSession(_activeSession!.id);
         if (!mounted) return;
         _timer?.cancel();
+        final actual = updated.computeElapsedSeconds();
         setState(() {
           _activeSession = updated;
           _isRunning = false;
-          _elapsedSeconds = updated.elapsedSeconds;
+          _elapsedSeconds = _computeDisplaySeconds(updated, actual);
         });
       } else {
         final updated = await _repository.resumeSession(_activeSession!.id);
         if (!mounted) return;
+        final actual = updated.computeElapsedSeconds();
         setState(() {
           _activeSession = updated;
           _isRunning = true;
-          _elapsedSeconds = updated.elapsedSeconds;
+          _elapsedSeconds = _computeDisplaySeconds(updated, actual);
         });
         _startTimer();
       }
@@ -195,6 +294,65 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
     }
   }
 
+  Future<void> _togglePomodoroBreak() async {
+    if (_activeSession == null || _isActionLoading) return;
+    setState(() => _isActionLoading = true);
+    try {
+      if (!_breakState.isOnBreak) {
+        // Pause study session while on break so study time & break time stay separate
+        var session = _activeSession!;
+        if (_isRunning) {
+          session = await _repository.pauseSession(session.id);
+        }
+        final breakDuration =
+            session.breakDurationSeconds ?? (_pomodoroBreakMinutes * 60);
+        final newBreak = TimerBreakState(
+          isOnBreak: true,
+          breakStartedAt: DateTime.now(),
+          accumulatedBreakSeconds: _breakState.accumulatedBreakSeconds,
+          breakDurationSeconds: breakDuration,
+        );
+        await _repository.localStore.saveBreakState(newBreak);
+        if (!mounted) return;
+        setState(() {
+          _activeSession = session;
+          _isRunning = false;
+          _breakState = newBreak;
+          _breakRemainingSeconds = breakDuration;
+        });
+        _startTimer();
+      } else {
+        final elapsedBreak = _breakState.computeCurrentBreakElapsed();
+        final totalBreak =
+            _breakState.accumulatedBreakSeconds + elapsedBreak;
+        final newBreak = TimerBreakState(
+          isOnBreak: false,
+          accumulatedBreakSeconds: totalBreak,
+          breakDurationSeconds: _breakState.breakDurationSeconds,
+        );
+        await _repository.localStore.saveBreakState(newBreak);
+        final resumed = await _repository.resumeSession(_activeSession!.id);
+        if (!mounted) return;
+        final actual = resumed.computeElapsedSeconds();
+        setState(() {
+          _breakState = newBreak;
+          _breakRemainingSeconds = 0;
+          _activeSession = resumed.copyWith(accumulatedBreakSeconds: totalBreak);
+          _isRunning = true;
+          _elapsedSeconds = _computeDisplaySeconds(_activeSession!, actual);
+        });
+        _startTimer();
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
   Future<void> _endSession() async {
     if (_activeSession == null || _isActionLoading) return;
     _timer?.cancel();
@@ -203,14 +361,24 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
       _isActionLoading = true;
     });
 
+    final totalBreak = _breakState.accumulatedBreakSeconds +
+        _breakState.computeCurrentBreakElapsed();
+
     try {
-      await _repository.endSession(_activeSession!.id);
+      await _repository.endSession(
+        _activeSession!.id,
+        accumulatedBreakSeconds: totalBreak,
+      );
+      final pending = await _repository.getPendingSyncCount();
       if (!mounted) return;
       setState(() {
         _activeSession = null;
+        _breakState = const TimerBreakState();
+        _breakRemainingSeconds = 0;
         _elapsedSeconds = 0;
+        _pendingSyncCount = pending;
       });
-      _loadSessions();
+      _loadSessions(skipFlush: true);
     } catch (e) {
       if (!mounted) return;
       final message = e.toString().replaceFirst('Exception: ', '');
@@ -224,6 +392,59 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
     }
   }
 
+  Future<void> _cancelSession() async {
+    if (_activeSession == null || _isActionLoading) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: const Color(0xFF1E1B3A),
+        title: const Text('Discard Session?', style: TextStyle(color: Colors.white)),
+        content: const Text(
+          'This will cancel the current study session without saving study time or awarding XP.',
+          style: TextStyle(color: Colors.white70),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Keep Studying'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Discard', style: TextStyle(color: Colors.redAccent)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    _timer?.cancel();
+    setState(() {
+      _isRunning = false;
+      _isActionLoading = true;
+    });
+
+    try {
+      await _repository.cancelSession(_activeSession!.id);
+      final pending = await _repository.getPendingSyncCount();
+      if (!mounted) return;
+      setState(() {
+        _activeSession = null;
+        _breakState = const TimerBreakState();
+        _breakRemainingSeconds = 0;
+        _elapsedSeconds = 0;
+        _pendingSyncCount = pending;
+      });
+      _loadSessions(skipFlush: true);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    } finally {
+      if (mounted) setState(() => _isActionLoading = false);
+    }
+  }
+
   void _startTimer() {
     _timer?.cancel();
     _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
@@ -231,24 +452,40 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
         timer.cancel();
         return;
       }
-      setState(() {
-        if (_isPomodoro) {
-          if (_elapsedSeconds > 0) {
-            _elapsedSeconds--;
-          } else {
-            _timer?.cancel();
-            _isRunning = false;
-          }
-        } else {
-          _elapsedSeconds++;
+      if (_breakState.isOnBreak) {
+        final rem = _breakState.breakDurationSeconds -
+            _breakState.computeCurrentBreakElapsed();
+        setState(() {
+          _breakRemainingSeconds = rem > 0 ? rem : 0;
+        });
+        if (rem <= 0) {
+          timer.cancel();
         }
+        return;
+      }
+      if (_activeSession == null || !_isRunning) {
+        timer.cancel();
+        return;
+      }
+      final actual = _activeSession!.computeElapsedSeconds();
+      final display = _computeDisplaySeconds(_activeSession!, actual);
+      setState(() {
+        _elapsedSeconds = display;
       });
+      if (_activeSession!.studyMode == 'Pomodoro' && display <= 0) {
+        timer.cancel();
+        setState(() => _isRunning = false);
+      }
     });
   }
 
-  String get _formattedTime {
-    final minutes = (_elapsedSeconds ~/ 60).toString().padLeft(2, '0');
-    final seconds = (_elapsedSeconds % 60).toString().padLeft(2, '0');
+  String _formatSeconds(int totalSeconds) {
+    final hours = totalSeconds ~/ 3600;
+    final minutes = ((totalSeconds % 3600) ~/ 60).toString().padLeft(2, '0');
+    final seconds = (totalSeconds % 60).toString().padLeft(2, '0');
+    if (hours > 0) {
+      return '${hours.toString().padLeft(2, '0')}:$minutes:$seconds';
+    }
     return '$minutes:$seconds';
   }
 
@@ -259,7 +496,10 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
-        title: const Text('Focus Timer', style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
+        title: const Text(
+          'Focus Timer',
+          style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
+        ),
         actions: [
           IconButton(
             key: const Key('timerDailyGoalButton'),
@@ -277,17 +517,31 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
       body: SingleChildScrollView(
         child: Column(
           children: [
+            if (_pendingSyncCount > 0 ||
+                (_activeSession != null && !_activeSession!.isSynced))
+              _buildSyncBanner(),
             const SizedBox(height: 16),
             _buildTimerDisplay(),
             const SizedBox(height: 24),
             _buildControls(),
-            const SizedBox(height: 24),
+            if (_subjectTotals.isNotEmpty) ...[
+              const SizedBox(height: 20),
+              _buildSubjectTotalsStrip(),
+            ],
+            const SizedBox(height: 20),
             const Divider(color: Colors.white24),
             const Padding(
               padding: EdgeInsets.symmetric(horizontal: 16.0, vertical: 8.0),
               child: Align(
                 alignment: Alignment.centerLeft,
-                child: Text('History', style: TextStyle(color: Colors.white, fontSize: 18, fontWeight: FontWeight.bold)),
+                child: Text(
+                  'History',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 18,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
               ),
             ),
             _buildHistoryList(),
@@ -297,22 +551,63 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
     );
   }
 
+  Widget _buildSyncBanner() {
+    final text = _authExpiredForSync
+        ? 'Session expired. Log in again to sync $_pendingSyncCount offline session(s).'
+        : _pendingSyncCount > 0
+            ? '$_pendingSyncCount offline session(s) pending sync'
+            : 'Offline mode • Session saved locally';
+
+    return Container(
+      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+      decoration: BoxDecoration(
+        color: Colors.amber.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: Colors.amber.withValues(alpha: 0.4)),
+      ),
+      child: Row(
+        children: [
+          const Icon(Icons.cloud_off, color: Colors.amber, size: 18),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              text,
+              style: const TextStyle(color: Colors.amber, fontSize: 12),
+            ),
+          ),
+          if (_pendingSyncCount > 0)
+            TextButton(
+              onPressed: _flushSyncQueue,
+              child: const Text('Sync Now', style: TextStyle(color: Color(0xFF00D9C0))),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildTimerDisplay() {
+    final isBreak = _breakState.isOnBreak;
+    final displaySeconds = isBreak ? _breakRemainingSeconds : _elapsedSeconds;
+    final ringColor = isBreak
+        ? const Color(0xFF00D9C0)
+        : (_isRunning ? const Color(0xFF6C5CE7) : Colors.amber.shade700);
+    final statusLabel = isBreak
+        ? 'BREAK'
+        : (_isRunning ? 'FOCUSING' : 'PAUSED');
+
     return Container(
       width: 240,
       height: 240,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        border: Border.all(
-          color: _isRunning ? const Color(0xFF6C5CE7) : Colors.amber.shade700,
-          width: 8,
-        ),
+        border: Border.all(color: ringColor, width: 8),
         boxShadow: [
           BoxShadow(
-            color: (_isRunning ? const Color(0xFF6C5CE7) : Colors.amber.shade700).withOpacity(0.2),
+            color: ringColor.withValues(alpha: 0.2),
             blurRadius: 30,
             spreadRadius: 5,
-          )
+          ),
         ],
       ),
       child: Center(
@@ -320,10 +615,10 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Text(
-              _formattedTime,
+              _formatSeconds(displaySeconds),
               style: const TextStyle(
                 color: Colors.white,
-                fontSize: 52,
+                fontSize: 48,
                 fontWeight: FontWeight.w300,
               ),
             ),
@@ -332,24 +627,36 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
                 decoration: BoxDecoration(
-                  color: _isRunning ? const Color(0xFF00D9C0).withOpacity(0.2) : Colors.amber.withOpacity(0.2),
+                  color: ringColor.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: Text(
-                  _isRunning ? 'FOCUSING' : 'PAUSED',
+                  statusLabel,
                   style: TextStyle(
-                    color: _isRunning ? const Color(0xFF00D9C0) : Colors.amber,
+                    color: isBreak
+                        ? const Color(0xFF00D9C0)
+                        : (_isRunning ? const Color(0xFF00D9C0) : Colors.amber),
                     fontSize: 12,
                     fontWeight: FontWeight.bold,
                     letterSpacing: 1.2,
                   ),
                 ),
               ),
-              if (_activeSession?.subjectName != null && _activeSession!.subjectName!.isNotEmpty) ...[
-                const SizedBox(height: 4),
+              const SizedBox(height: 4),
+              Text(
+                _activeSession!.studyMode,
+                style: const TextStyle(color: Colors.white54, fontSize: 11),
+              ),
+              if (_activeSession?.subjectName != null &&
+                  _activeSession!.subjectName!.isNotEmpty) ...[
+                const SizedBox(height: 2),
                 Text(
                   _activeSession!.subjectName!,
-                  style: const TextStyle(color: Color(0xFF00D9C0), fontSize: 12, fontWeight: FontWeight.w600),
+                  style: const TextStyle(
+                    color: Color(0xFF00D9C0),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
                 ),
               ],
             ],
@@ -361,32 +668,40 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
 
   Widget _buildSubjectPicker() {
     final subjectsAsync = ref.watch(subjectsProvider);
-
     return subjectsAsync.when(
       data: (subjects) {
         if (subjects.isEmpty) return const SizedBox.shrink();
         return Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 8.0),
+          padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text('Subject', style: TextStyle(color: Colors.white54, fontSize: 12, fontWeight: FontWeight.bold)),
+              const Text(
+                'Subject',
+                style: TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
               const SizedBox(height: 6),
-              SingleChildScrollView(
-                scrollDirection: Axis.horizontal,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
+              SizedBox(
+                height: 36,
+                child: ListView(
+                  scrollDirection: Axis.horizontal,
                   children: [
                     ChoiceChip(
-                      label: const Text('None'),
+                      label: const Text('General'),
                       selected: _selectedSubjectId == null,
-                      onSelected: (selected) {
-                        if (selected) setState(() => _selectedSubjectId = null);
+                      onSelected: (_) {
+                        setState(() => _selectedSubjectId = null);
                       },
                       selectedColor: const Color(0xFF6C5CE7),
                       backgroundColor: Colors.white12,
                       labelStyle: TextStyle(
-                        color: _selectedSubjectId == null ? Colors.white : Colors.white54,
+                        color: _selectedSubjectId == null
+                            ? Colors.white
+                            : Colors.white54,
                         fontSize: 12,
                       ),
                     ),
@@ -394,9 +709,9 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
                     ...subjects.map((subject) {
                       final isSelected = _selectedSubjectId == subject.id;
                       Color chipColor = const Color(0xFF6C5CE7);
-                      if (subject.colorHex != null && subject.colorHex!.isNotEmpty) {
+                      if (subject.colorHex.isNotEmpty) {
                         try {
-                          final hex = subject.colorHex!.replaceAll('#', '');
+                          final hex = subject.colorHex.replaceAll('#', '');
                           chipColor = Color(int.parse('FF$hex', radix: 16));
                         } catch (_) {}
                       }
@@ -411,12 +726,10 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
                               _selectedSubjectId = selected ? subject.id : null;
                             });
                           },
-                          selectedColor: chipColor.withOpacity(0.35),
+                          selectedColor: chipColor.withValues(alpha: 0.35),
                           backgroundColor: Colors.white12,
-                          side: isSelected ? BorderSide(color: chipColor, width: 1.5) : BorderSide.none,
                           labelStyle: TextStyle(
-                            color: isSelected ? Colors.white : Colors.white70,
-                            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                            color: isSelected ? Colors.white : Colors.white54,
                             fontSize: 12,
                           ),
                         ),
@@ -434,36 +747,81 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
     );
   }
 
+  Widget _buildModeSelector() {
+    const modes = ['Normal', 'Pomodoro', 'DeepFocus', 'Exam'];
+    return Column(
+      children: [
+        Wrap(
+          spacing: 8,
+          runSpacing: 6,
+          alignment: WrapAlignment.center,
+          children: modes.map((mode) {
+            final selected = _selectedMode == mode;
+            final label = switch (mode) {
+              'Normal' => 'Stopwatch',
+              'Pomodoro' => 'Pomodoro (${_pomodoroMinutes}m)',
+              'DeepFocus' => 'Deep Focus',
+              _ => mode,
+            };
+            return ChoiceChip(
+              label: Text(label),
+              selected: selected,
+              onSelected: (val) {
+                if (val) setState(() => _selectedMode = mode);
+              },
+              selectedColor: const Color(0xFF6C5CE7),
+              backgroundColor: Colors.white12,
+              labelStyle: TextStyle(
+                color: selected ? Colors.white : Colors.white54,
+                fontSize: 12,
+              ),
+            );
+          }).toList(),
+        ),
+        if (_selectedMode == 'Pomodoro') ...[
+          const SizedBox(height: 8),
+          Wrap(
+            spacing: 8,
+            alignment: WrapAlignment.center,
+            children: [
+              _pomodoroPresetChip(25, 5),
+              _pomodoroPresetChip(50, 10),
+              _pomodoroPresetChip(15, 3),
+            ],
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _pomodoroPresetChip(int studyMins, int breakMins) {
+    final selected =
+        _pomodoroMinutes == studyMins && _pomodoroBreakMinutes == breakMins;
+    return ChoiceChip(
+      label: Text('${studyMins}m / ${breakMins}m break'),
+      selected: selected,
+      onSelected: (val) {
+        if (val) {
+          setState(() {
+            _pomodoroMinutes = studyMins;
+            _pomodoroBreakMinutes = breakMins;
+          });
+        }
+      },
+      selectedColor: const Color(0xFF00D9C0).withValues(alpha: 0.3),
+      backgroundColor: Colors.white10,
+      labelStyle: TextStyle(
+        color: selected ? const Color(0xFF00D9C0) : Colors.white54,
+        fontSize: 11,
+      ),
+    );
+  }
+
   Widget _buildControls() {
     if (_activeSession == null) {
       return Column(
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              ChoiceChip(
-                label: const Text('Stopwatch'),
-                selected: !_isPomodoro,
-                onSelected: (val) {
-                  if (val) setState(() => _isPomodoro = false);
-                },
-                selectedColor: const Color(0xFF6C5CE7),
-                backgroundColor: Colors.white12,
-                labelStyle: TextStyle(color: !_isPomodoro ? Colors.white : Colors.white54),
-              ),
-              const SizedBox(width: 16),
-              ChoiceChip(
-                label: const Text('Pomodoro (25m)'),
-                selected: _isPomodoro,
-                onSelected: (val) {
-                  if (val) setState(() => _isPomodoro = true);
-                },
-                selectedColor: const Color(0xFF6C5CE7),
-                backgroundColor: Colors.white12,
-                labelStyle: TextStyle(color: _isPomodoro ? Colors.white : Colors.white54),
-              ),
-            ],
-          ),
+          _buildModeSelector(),
           const SizedBox(height: 12),
           _buildSubjectPicker(),
           const SizedBox(height: 8),
@@ -486,39 +844,129 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
             style: ElevatedButton.styleFrom(
               backgroundColor: const Color(0xFF6C5CE7),
               padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 15),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(30)),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(30),
+              ),
             ),
             child: _isActionLoading
                 ? const SizedBox(
                     width: 20,
                     height: 20,
-                    child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                    child: CircularProgressIndicator(
+                      color: Colors.white,
+                      strokeWidth: 2,
+                    ),
                   )
-                : const Text('START FOCUS', style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold, color: Colors.white)),
+                : const Text(
+                    'START FOCUS',
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                    ),
+                  ),
           ),
         ],
       );
     }
 
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
+    return Column(
       children: [
-        IconButton(
-          key: const Key('pauseResumeButton'),
-          onPressed: _isActionLoading ? null : _togglePause,
-          iconSize: 48,
-          color: _isActionLoading ? Colors.white38 : Colors.white,
-          icon: Icon(_isRunning ? Icons.pause_circle_filled : Icons.play_circle_filled),
+        Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            IconButton(
+              key: const Key('pauseResumeButton'),
+              onPressed: _isActionLoading || _breakState.isOnBreak
+                  ? null
+                  : _togglePause,
+              iconSize: 48,
+              color: _isActionLoading || _breakState.isOnBreak
+                  ? Colors.white38
+                  : Colors.white,
+              icon: Icon(
+                _isRunning ? Icons.pause_circle_filled : Icons.play_circle_filled,
+              ),
+            ),
+            const SizedBox(width: 20),
+            IconButton(
+              key: const Key('stopButton'),
+              onPressed: _isActionLoading ? null : _endSession,
+              iconSize: 48,
+              color: _isActionLoading
+                  ? Colors.redAccent.withValues(alpha: 0.4)
+                  : Colors.redAccent,
+              icon: const Icon(Icons.stop_circle),
+            ),
+            const SizedBox(width: 16),
+            IconButton(
+              key: const Key('cancelSessionButton'),
+              onPressed: _isActionLoading ? null : _cancelSession,
+              tooltip: 'Discard Session',
+              iconSize: 32,
+              color: Colors.white54,
+              icon: const Icon(Icons.delete_outline),
+            ),
+          ],
         ),
-        const SizedBox(width: 20),
-        IconButton(
-          key: const Key('stopButton'),
-          onPressed: _isActionLoading ? null : _endSession,
-          iconSize: 48,
-          color: _isActionLoading ? Colors.redAccent.withOpacity(0.4) : Colors.redAccent,
-          icon: const Icon(Icons.stop_circle),
-        ),
+        if (_activeSession!.studyMode == 'Pomodoro') ...[
+          const SizedBox(height: 8),
+          OutlinedButton.icon(
+            key: const Key('pomodoroBreakButton'),
+            onPressed: _isActionLoading ? null : _togglePomodoroBreak,
+            icon: Icon(
+              _breakState.isOnBreak ? Icons.play_arrow : Icons.coffee,
+              color: const Color(0xFF00D9C0),
+              size: 18,
+            ),
+            label: Text(
+              _breakState.isOnBreak ? 'End Break & Resume' : 'Take Break',
+              style: const TextStyle(color: Color(0xFF00D9C0)),
+            ),
+            style: OutlinedButton.styleFrom(
+              side: const BorderSide(color: Color(0xFF00D9C0)),
+            ),
+          ),
+        ],
       ],
+    );
+  }
+
+  Widget _buildSubjectTotalsStrip() {
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const Text(
+            'Subject Totals',
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 8),
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _subjectTotals.length,
+              separatorBuilder: (_, __) => const SizedBox(width: 8),
+              itemBuilder: (context, idx) {
+                final t = _subjectTotals[idx];
+                return Chip(
+                  backgroundColor: const Color(0xFF1E1B3A),
+                  label: Text(
+                    '${t.subjectName}: ${t.totalMinutes}m (${t.todayMinutes}m today)',
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -546,15 +994,23 @@ class _TimerScreenState extends ConsumerState<TimerScreen> with WidgetsBindingOb
       itemCount: _sessions.length,
       itemBuilder: (context, index) {
         final session = _sessions[index];
-        final hasSubject = session.subjectName != null && session.subjectName!.isNotEmpty;
+        final hasSubject =
+            session.subjectName != null && session.subjectName!.isNotEmpty;
         return ListTile(
-          leading: const Icon(Icons.timer, color: Color(0xFF00D9C0)),
+          leading: Icon(
+            session.isSynced ? Icons.timer : Icons.cloud_upload_outlined,
+            color: session.isSynced ? const Color(0xFF00D9C0) : Colors.amber,
+          ),
           title: Text(session.title, style: const TextStyle(color: Colors.white)),
           subtitle: Text(
-            '${session.startTime.month}/${session.startTime.day} - ${session.durationMinutes} mins${hasSubject ? ' • ${session.subjectName}' : ''}',
+            '${session.startTime.month}/${session.startTime.day} • ${session.durationMinutes} mins • ${session.studyMode}${hasSubject ? ' • ${session.subjectName}' : ''}',
             style: const TextStyle(color: Colors.white54),
           ),
-          trailing: const Icon(Icons.check_circle, color: Color(0xFF00D9C0), size: 16),
+          trailing: Icon(
+            session.isSynced ? Icons.check_circle : Icons.schedule,
+            color: session.isSynced ? const Color(0xFF00D9C0) : Colors.amber,
+            size: 16,
+          ),
         );
       },
     );

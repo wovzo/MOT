@@ -3,9 +3,13 @@ using System.Threading;
 using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
+using MOT.Application.Common;
 using MOT.Application.Common.Exceptions;
 using MOT.Application.Common.Interfaces;
+using MOT.Application.Gamification;
 using MOT.Application.Tasks.Queries;
+using MOT.Domain.Entities;
+using MOT.Domain.Gamification;
 
 namespace MOT.Application.Tasks.Commands
 {
@@ -21,11 +25,19 @@ namespace MOT.Application.Tasks.Commands
     {
         private readonly IAppDbContext _context;
         private readonly ICurrentUserService _currentUserService;
+        private readonly IGamificationService? _gamificationService;
+        private readonly IAchievementService? _achievementService;
 
-        public UpdateTaskCommandHandler(IAppDbContext context, ICurrentUserService currentUserService)
+        public UpdateTaskCommandHandler(
+            IAppDbContext context,
+            ICurrentUserService currentUserService,
+            IGamificationService? gamificationService = null,
+            IAchievementService? achievementService = null)
         {
             _context = context;
             _currentUserService = currentUserService;
+            _gamificationService = gamificationService;
+            _achievementService = achievementService;
         }
 
         public async Task<DailyTaskDto> Handle(UpdateTaskCommand request, CancellationToken cancellationToken)
@@ -34,25 +46,48 @@ namespace MOT.Application.Tasks.Commands
             if (!Guid.TryParse(userIdStr, out var userId))
                 throw new UnauthorizedAccessException();
 
-            var task = await _context.Tasks
-                .FirstOrDefaultAsync(t => t.Id == request.Id && t.UserId == userId, cancellationToken);
-
-            if (task == null)
+            using (await UserConcurrencyLock.LockAsync(userId, cancellationToken))
             {
-                throw new TaskNotFoundException(request.Id);
+                var task = await _context.Tasks
+                    .FirstOrDefaultAsync(t => t.Id == request.Id && t.UserId == userId, cancellationToken);
+
+                if (task == null)
+                {
+                    throw new TaskNotFoundException(request.Id);
+                }
+
+                var wasCompleted = task.IsCompleted;
+                task.Title = request.Title;
+                task.Description = request.Description;
+
+                if (request.IsCompleted.HasValue)
+                {
+                    task.IsCompleted = request.IsCompleted.Value;
+                }
+
+                if (!wasCompleted && task.IsCompleted && _gamificationService != null && _achievementService != null)
+                {
+                    await _gamificationService.AwardTaskXpAsync(userId, task, cancellationToken);
+                    await _achievementService.EvaluateTaskAchievementsAsync(userId, cancellationToken);
+                }
+
+                try
+                {
+                    await _context.SaveChangesAsync(cancellationToken);
+                }
+                catch (DbUpdateException ex) when (_gamificationService != null && _achievementService != null &&
+                                                   (_gamificationService.IsXpDuplicateCollision(ex) || _achievementService.IsAchievementDuplicateCollision(ex)))
+                {
+                    _gamificationService.HandleDuplicateCollision(userId, XpSourceTypes.Task, task.Id.ToString());
+                    if (_context is DbContext dbContext)
+                    {
+                        var taskEntry = dbContext.ChangeTracker.Entries<DailyTask>().FirstOrDefault(e => e.Entity.Id == task.Id);
+                        taskEntry?.Reload();
+                    }
+                }
+
+                return new DailyTaskDto(task.Id, task.Title, task.Description, task.IsCompleted, task.CreatedAt);
             }
-
-            task.Title = request.Title;
-            task.Description = request.Description;
-
-            if (request.IsCompleted.HasValue)
-            {
-                task.IsCompleted = request.IsCompleted.Value;
-            }
-
-            await _context.SaveChangesAsync(cancellationToken);
-
-            return new DailyTaskDto(task.Id, task.Title, task.Description, task.IsCompleted, task.CreatedAt);
         }
     }
 }

@@ -160,7 +160,9 @@ void main() {
       expect(find.text('Achievements'), findsOneWidget);
       expect(find.text('3 of 8 Unlocked'), findsOneWidget);
 
-      // Tap on achievements card
+      // Scroll to and tap on achievements card
+      await tester.ensureVisible(find.text('Achievements'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Achievements'));
       await tester.pumpAndSettle();
 

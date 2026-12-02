@@ -23,5 +23,13 @@ namespace MOT.Domain.Entities
         public DateTime? LastPausedAt { get; set; }
         public DateTime? LastResumedAt { get; set; }
         public int AccumulatedSeconds { get; set; } = 0;
+
+        public string StudyMode { get; set; } = "Normal";
+        public int? TargetDurationSeconds { get; set; }
+        public int? BreakDurationSeconds { get; set; }
+        public int AccumulatedBreakSeconds { get; set; } = 0;
+        public int PausedDurationSeconds { get; set; } = 0;
+        public bool IsCancelled { get; set; } = false;
+        public string? ClientSessionId { get; set; }
     }
 }
