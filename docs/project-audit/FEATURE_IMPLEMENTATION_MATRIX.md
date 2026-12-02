@@ -3,7 +3,7 @@
 **Audit Date:** December 2, 2026 (Updated through Phase 5)  
 **Allowed Statuses:** `COMPLETE` | `PARTIALLY COMPLETE` | `UI ONLY` | `BACKEND ONLY` | `NOT IMPLEMENTED` | `BROKEN` | `NEEDS VERIFICATION`
 
-> **Phase 5 Update:** Study Planner Calendar (Daily/Weekly/Monthly), Extended & Recurring Tasks, Exam Management & Countdown, Subject-Wise Syllabus Tracker, Revision Scheduling, and Dashboard Planner Integration are now **COMPLETE** across Mobile, Web, Backend, and Database (see [`PHASE_5_PLANNER_EXAM_REPORT.md`](file:///d:/Project/MOT/docs/project-audit/PHASE_5_PLANNER_EXAM_REPORT.md)). Phase 4A physical camera/mic and Phase 4B two-client WebRTC live tests remain `NEEDS VERIFICATION`.
+> **Phase 6 Update:** User Discovery, Friendships & Blocking, Public/Private Study Groups, Invitations, Join Requests, Member Roles/Ownership Transfer, SignalR Multi-Device Presence, Group Activity, Group Study Rooms, and Group Leaderboards are now **COMPLETE** across Mobile, Web, Backend, and Database (see [`PHASE_6_SOCIAL_GROUPS_REPORT.md`](file:///d:/Project/MOT/docs/project-audit/PHASE_6_SOCIAL_GROUPS_REPORT.md)). Live multi-account integration against MySQL, physical camera/mic (4A), and 2-client WebRTC live audio/video (4B) remain `NEEDS VERIFICATION`.
 
 ---
 

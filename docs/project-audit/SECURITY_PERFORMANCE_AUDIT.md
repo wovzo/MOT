@@ -17,7 +17,8 @@
 | **Ownership Validation** | **Strong** | All user-scoped handlers filter by `ICurrentUserService.UserId`. | **LOW** |
 | **Input Validation** | **Partial** | `ValidationBehavior` runs FluentValidation on most commands, but `SendPasswordResetOtpCommand`, `ResetPasswordWithOtpCommand`, `EndStudySessionCommand`, and `GetDashboardSummaryQuery` lack validators. | **MEDIUM** |
 | **Logging & Audit** | **Basic** | Serilog writes to console (`Program.cs:20-26`). No structured security audit trail or `/health` endpoint. | **LOW** |
-| **Camera Privacy** | **Not Implemented** | No camera consent UI, indicator, or metadata-only enforcement exists yet. | **HIGH (for Camera Phase)** |
+| **Camera Privacy** | **Implemented (Code)** | Explicit user toggle (default OFF), consent/permission handling, metadata-only (`WasCameraEnabled`, `CameraEnabledSeconds`) in Phase 4A; physical hardware check pending. | **LOW** |
+| **Social & Group Privacy (Phase 6)** | **Strong (Automated Verified)** | Public user discovery omits email/password; `UserBlock` prevents requests & group invites; private groups hidden from discovery and require active membership/invitation for details, members, activity, stats, presence, and `grp-*` WebRTC rooms. User content reporting is deferred to a future moderation phase. | **LOW** |
 
 ---
 

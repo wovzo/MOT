@@ -10,10 +10,10 @@
 | Target | Command Executed | Result | Details |
 |---|---|---|---|
 | **Backend API Build** | `dotnet build MOT.Api/MOT.Api.csproj --no-restore -m:1 --disable-build-servers` | **PASSED** | `0 Warning(s)`, `0 Error(s)` (6.6s–16.1s). |
-| **Backend Unit Tests (`MOT.Tests`)** | `dotnet test MOT.Tests/MOT.Tests.csproj --no-restore -m:1 --disable-build-servers` | **PASSED (538/538)** | `Passed: 538, Failed: 0, Skipped: 0`, Duration: `2s`. Includes Phase 1–5 unit tests (`Phase5PlannerExamTests.cs`). Uses in-memory Moq `DbSet` mocks. |
+| **Backend Unit Tests (`MOT.Tests`)** | `dotnet test MOT.Tests/MOT.Tests.csproj --no-restore -m:1 --disable-build-servers` | **PASSED (549/549)** | `Passed: 549, Failed: 0, Skipped: 0`, Duration: `4s`. Includes Phase 1–6A–6E unit tests (`MOT.Tests/Social/`). Uses in-memory Moq `DbSet` mocks. |
 | **Backend Integration Tests (`MOT.IntegrationTests`)** | `dotnet build` + `dotnet test MOT.IntegrationTests/MOT.IntegrationTests.csproj --no-build -m:1 --disable-build-servers` | **8 PASSED / 15 FAILED (23 total)** | Build: `0 Warning(s), 0 Error(s)`. `8` non-DB `SafetyGuardTests` passed. `15` MySQL 8.0 constraint/migration/concurrency/aggregate tests failed because `MOT_ENABLE_MYSQL_INTEGRATION_TESTS` is not set to `'true'` and no local MySQL 8.0.41 instance is running. |
-| **Frontend Static Analysis** | `flutter analyze --no-pub --suppress-analytics --no-fatal-infos` | **PASSED (0 errors, 0 warnings)** | Exit code `0`. `0 Errors`, `0 Warnings` across all Phase 1–5 screens, providers, and tests. |
-| **Frontend Unit & Widget Tests** | `flutter test --no-pub --suppress-analytics` | **PASSED (131/131)** | Duration: `11s`. All `131` tests passed including 9 new Phase 5 tests (`phase5_planner_exam_test.dart`). |
+| **Frontend Static Analysis** | `flutter analyze --no-pub --suppress-analytics --no-fatal-infos` | **PASSED (0 errors, 0 warnings)** | Exit code `0`. `0 Errors`, `0 Warnings` across all Phase 1–6 screens, providers, and tests. |
+| **Frontend Unit & Widget Tests** | `flutter test --no-pub --suppress-analytics` | **PASSED (144/144)** | Duration: `16s`. All `144` tests passed including 13 new Phase 6A–6E tests. |
 | **Frontend Web Build** | `flutter build web --no-pub --suppress-analytics` | **PASSED** | Flutter `3.47.1` / Dart `3.13.1`. Compiled `lib/main.dart` -> `build/web` in `54.0s`. Wasm dry run succeeded. |
 
 ---

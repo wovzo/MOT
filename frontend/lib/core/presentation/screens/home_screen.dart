@@ -6,6 +6,7 @@ import '../../../features/dashboard/presentation/screens/dashboard_screen.dart';
 import '../../../features/tasks/presentation/screens/task_dashboard_screen.dart';
 import '../../../features/habits/presentation/screens/habit_dashboard_screen.dart';
 import '../../../features/planner/presentation/screens/planner_screen.dart';
+import '../../../features/social/presentation/screens/social_hub_screen.dart';
 import '../../../features/timer/presentation/screens/timer_screen.dart';
 import '../../../features/profile/presentation/screens/profile_screen.dart';
 
@@ -41,6 +42,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       const TimerScreen(),
       const AnalyticsScreen(),
       const PlannerScreen(),
+      const SocialHubScreen(),
       const ProfileScreen(),
     ];
 
@@ -86,6 +88,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 BottomNavigationBarItem(
                   icon: Icon(Icons.calendar_month_rounded),
                   label: 'Planner',
+                ),
+                BottomNavigationBarItem(
+                  icon: Icon(Icons.groups_rounded),
+                  label: 'Social',
                 ),
                 BottomNavigationBarItem(
                   icon: Icon(Icons.person_outline),
@@ -163,6 +169,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   NavigationRailDestination(
                     icon: Icon(Icons.calendar_month_rounded),
                     label: Text('Planner'),
+                  ),
+                  NavigationRailDestination(
+                    icon: Icon(Icons.groups_rounded),
+                    label: Text('Social'),
                   ),
                   NavigationRailDestination(
                     icon: Icon(Icons.person_outline),

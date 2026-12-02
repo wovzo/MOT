@@ -23,6 +23,13 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<SyllabusChapter> SyllabusChapters { get; set; }
     public DbSet<SyllabusTopic> SyllabusTopics { get; set; }
     public DbSet<RevisionSchedule> RevisionSchedules { get; set; }
+    public DbSet<Friendship> Friendships { get; set; }
+    public DbSet<UserBlock> UserBlocks { get; set; }
+    public DbSet<StudyGroup> StudyGroups { get; set; }
+    public DbSet<StudyGroupMember> StudyGroupMembers { get; set; }
+    public DbSet<GroupInvitation> GroupInvitations { get; set; }
+    public DbSet<GroupJoinRequest> GroupJoinRequests { get; set; }
+    public DbSet<GroupActivityEvent> GroupActivityEvents { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -32,6 +39,8 @@ public class AppDbContext : DbContext, IAppDbContext
         {
             entity.HasKey(e => e.Id);
             entity.HasIndex(e => e.Email).IsUnique();
+            entity.Property(e => e.PublicCode).HasMaxLength(24).IsRequired();
+            entity.HasIndex(e => e.PublicCode);
         });
 
         modelBuilder.Entity<DailyTask>(entity =>
@@ -282,6 +291,109 @@ public class AppDbContext : DbContext, IAppDbContext
             entity.Property(e => e.ClientRevisionId).HasMaxLength(64);
             entity.HasIndex(e => new { e.UserId, e.ClientRevisionId }).IsUnique();
             entity.HasIndex(e => new { e.UserId, e.ScheduledAt });
+        });
+
+        modelBuilder.Entity<Friendship>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Requester)
+                  .WithMany()
+                  .HasForeignKey(e => e.RequesterId)
+                  .OnDelete(DeleteBehavior.Cascade)
+                  .IsRequired();
+            entity.HasOne(e => e.Addressee)
+                  .WithMany()
+                  .HasForeignKey(e => e.AddresseeId)
+                  .OnDelete(DeleteBehavior.Restrict)
+                  .IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(24).HasDefaultValue("Pending").IsRequired();
+            entity.HasIndex(e => new { e.RequesterId, e.AddresseeId }).IsUnique();
+            entity.HasIndex(e => new { e.AddresseeId, e.Status });
+        });
+
+        modelBuilder.Entity<UserBlock>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Blocker)
+                  .WithMany()
+                  .HasForeignKey(e => e.BlockerId)
+                  .OnDelete(DeleteBehavior.Cascade)
+                  .IsRequired();
+            entity.HasOne(e => e.BlockedUser)
+                  .WithMany()
+                  .HasForeignKey(e => e.BlockedUserId)
+                  .OnDelete(DeleteBehavior.Restrict)
+                  .IsRequired();
+            entity.HasIndex(e => new { e.BlockerId, e.BlockedUserId }).IsUnique();
+        });
+
+        modelBuilder.Entity<StudyGroup>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Owner)
+                  .WithMany()
+                  .HasForeignKey(e => e.OwnerId)
+                  .OnDelete(DeleteBehavior.Restrict)
+                  .IsRequired();
+            entity.Property(e => e.Name).HasMaxLength(120).IsRequired();
+            entity.Property(e => e.Description).HasMaxLength(600);
+            entity.Property(e => e.SubjectCategory).HasMaxLength(80);
+            entity.Property(e => e.AvatarUrl).HasMaxLength(500);
+            entity.Property(e => e.Visibility).HasMaxLength(20).HasDefaultValue("Public").IsRequired();
+            entity.Property(e => e.JoinPolicy).HasMaxLength(24).HasDefaultValue("Open").IsRequired();
+            entity.Property(e => e.ClassroomRoomCode).HasMaxLength(64).IsRequired();
+            entity.HasIndex(e => e.ClassroomRoomCode).IsUnique();
+            entity.HasIndex(e => new { e.Visibility, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<StudyGroupMember>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Group)
+                  .WithMany(g => g.Members)
+                  .HasForeignKey(e => e.GroupId)
+                  .OnDelete(DeleteBehavior.Cascade)
+                  .IsRequired();
+            entity.HasOne(e => e.User)
+                  .WithMany()
+                  .HasForeignKey(e => e.UserId)
+                  .OnDelete(DeleteBehavior.Cascade)
+                  .IsRequired();
+            entity.Property(e => e.Role).HasMaxLength(20).HasDefaultValue("Member").IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("Active").IsRequired();
+            entity.HasIndex(e => new { e.GroupId, e.UserId }).IsUnique();
+            entity.HasIndex(e => new { e.UserId, e.Status });
+        });
+
+        modelBuilder.Entity<GroupInvitation>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Group).WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasOne(e => e.Inviter).WithMany().HasForeignKey(e => e.InviterId).OnDelete(DeleteBehavior.Restrict).IsRequired();
+            entity.HasOne(e => e.Invitee).WithMany().HasForeignKey(e => e.InviteeId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("Pending").IsRequired();
+            entity.HasIndex(e => new { e.InviteeId, e.Status });
+            entity.HasIndex(e => new { e.GroupId, e.InviteeId, e.Status });
+        });
+
+        modelBuilder.Entity<GroupJoinRequest>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Group).WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.Property(e => e.Message).HasMaxLength(300);
+            entity.Property(e => e.Status).HasMaxLength(20).HasDefaultValue("Pending").IsRequired();
+            entity.HasIndex(e => new { e.GroupId, e.Status });
+        });
+
+        modelBuilder.Entity<GroupActivityEvent>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.Group).WithMany().HasForeignKey(e => e.GroupId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasOne(e => e.ActorUser).WithMany().HasForeignKey(e => e.ActorUserId).OnDelete(DeleteBehavior.SetNull);
+            entity.Property(e => e.EventType).HasMaxLength(40).IsRequired();
+            entity.Property(e => e.Summary).HasMaxLength(300).IsRequired();
+            entity.HasIndex(e => new { e.GroupId, e.CreatedAt });
         });
     }
 }

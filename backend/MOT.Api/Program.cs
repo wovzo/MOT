@@ -93,6 +93,7 @@ builder.Services.AddScoped<IAchievementService, AchievementService>();
 builder.Services.Configure<GamificationOptions>(builder.Configuration.GetSection("Gamification"));
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IClassroomVideoRoomTracker, ClassroomVideoRoomTracker>();
+builder.Services.AddSingleton<ISocialPresenceTracker, SocialPresenceTracker>();
 
 builder.Services.AddMediatR(cfg =>
 {

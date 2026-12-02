@@ -21,6 +21,7 @@
 | **Virtual Classrooms** | Automated Tests Passed (2-client live test pending) | Automated Tests Passed (2-client live test pending) | Complete | Complete | Complete | SignalR + WebRTC implemented in Phase 4B; 2-client live audio/video test pending | Run 2-client live test |
 | **Gamification (XP/Achievements)** | Complete | Complete | Complete | Complete | Complete | Leaderboards/challenges deferred to Social phase | Add Leaderboards |
 | **Exams & Syllabus & Revisions** | Complete | Complete | Complete | Complete | Complete | Implemented in Phase 5 (`PlannerScreen`, `ExamsScreen`, `SyllabusScreen`, `RevisionsScreen`, offline sync) | — |
+| **Friends & Study Groups & Social** | Complete | Complete (responsive) | Complete | Complete | Complete | Implemented in Phase 6A–6E (`SocialHubScreen`, `FriendsHubScreen`, `DiscoverStudyGroupsScreen`, `GroupDetailsScreen`, `GroupLeaderboardScreen`, SignalR presence) | Run multi-account live E2E |
 | **Friends & Social** | Not Implemented | Not Implemented | Not Implemented | Not Implemented | None | Entire module missing | Build full stack (DB -> API -> Flutter UI) |
 | **In-App Camera & Presence** | Not Implemented | Not Implemented | Not Implemented | Not Implemented | None | Entire module missing | Implement `camera` (Mobile) + `getUserMedia` (Web) + local presence |
 

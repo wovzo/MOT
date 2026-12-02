@@ -6,6 +6,7 @@ public class User
     public string Email { get; set; } = string.Empty;
     public string PasswordHash { get; set; } = string.Empty;
     public string DisplayName { get; set; } = string.Empty;
+    public string PublicCode { get; set; } = Guid.NewGuid().ToString("N")[..8].ToUpperInvariant();
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     
     // Gamification properties for later phases

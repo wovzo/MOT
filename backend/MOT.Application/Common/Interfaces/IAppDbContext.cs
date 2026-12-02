@@ -20,6 +20,13 @@ public interface IAppDbContext
     DbSet<SyllabusChapter> SyllabusChapters { get; }
     DbSet<SyllabusTopic> SyllabusTopics { get; }
     DbSet<RevisionSchedule> RevisionSchedules { get; }
+    DbSet<Friendship> Friendships { get; }
+    DbSet<UserBlock> UserBlocks { get; }
+    DbSet<StudyGroup> StudyGroups { get; }
+    DbSet<StudyGroupMember> StudyGroupMembers { get; }
+    DbSet<GroupInvitation> GroupInvitations { get; }
+    DbSet<GroupJoinRequest> GroupJoinRequests { get; }
+    DbSet<GroupActivityEvent> GroupActivityEvents { get; }
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

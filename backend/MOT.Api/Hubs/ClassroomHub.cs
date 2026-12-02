@@ -125,11 +125,113 @@ public class ClassroomHub : Hub
     public const int MaxVideoParticipants = 6;
     private readonly IClassroomVideoRoomTracker _tracker;
     private readonly IAppDbContext _dbContext;
+    private readonly ISocialPresenceTracker _presenceTracker;
 
-    public ClassroomHub(IClassroomVideoRoomTracker tracker, IAppDbContext dbContext)
+    public ClassroomHub(
+        IClassroomVideoRoomTracker tracker,
+        IAppDbContext dbContext,
+        ISocialPresenceTracker? presenceTracker = null)
     {
         _tracker = tracker;
         _dbContext = dbContext;
+        _presenceTracker = presenceTracker ?? new SocialPresenceTracker();
+    }
+
+    private static string UserGroupKey(Guid userId) => $"user_{userId}";
+    private static string StudyGroupPresenceKey(Guid groupId) => $"studygroup_presence_{groupId}";
+
+    public override async Task OnConnectedAsync()
+    {
+        var userId = GetAuthenticatedUserId();
+        await Groups.AddToGroupAsync(Context.ConnectionId, UserGroupKey(userId));
+        var presence = _presenceTracker.AddConnection(userId, Context.ConnectionId);
+        await BroadcastPresenceToAuthorizedAsync(userId, presence);
+        await base.OnConnectedAsync();
+    }
+
+    public async Task UpdatePresenceState(string activityState, string? groupId = null)
+    {
+        var userId = GetAuthenticatedUserId();
+        var allowed = new[] { "Online", "InStudySession", "InGroupStudyRoom", "InLiveVideo" };
+        var normalized = allowed.Contains(activityState) ? activityState : "Online";
+
+        Guid? parsedGroupId = null;
+        if (!string.IsNullOrWhiteSpace(groupId) && Guid.TryParse(groupId, out var gid))
+        {
+            var isMember = await _dbContext.StudyGroupMembers
+                .AnyAsync(m => m.GroupId == gid && m.UserId == userId && m.Status == "Active");
+            if (!isMember)
+                throw new HubException("You are not an active member of this study group.");
+            parsedGroupId = gid;
+        }
+
+        var updated = _presenceTracker.UpdateState(userId, Context.ConnectionId, normalized, parsedGroupId);
+        if (updated != null)
+        {
+            await BroadcastPresenceToAuthorizedAsync(userId, updated);
+        }
+    }
+
+    public Task Heartbeat()
+    {
+        var userId = GetAuthenticatedUserId();
+        _presenceTracker.Heartbeat(userId, Context.ConnectionId);
+        return Task.CompletedTask;
+    }
+
+    public async Task SubscribeGroupPresence(string groupId)
+    {
+        var userId = GetAuthenticatedUserId();
+        if (!Guid.TryParse(groupId, out var gid))
+            throw new HubException("Invalid group id.");
+
+        var isMember = await _dbContext.StudyGroupMembers
+            .AnyAsync(m => m.GroupId == gid && m.UserId == userId && m.Status == "Active");
+        if (!isMember)
+            throw new HubException("Only active members can subscribe to group presence.");
+
+        await Groups.AddToGroupAsync(Context.ConnectionId, StudyGroupPresenceKey(gid));
+    }
+
+    public async Task UnsubscribeGroupPresence(string groupId)
+    {
+        if (Guid.TryParse(groupId, out var gid))
+        {
+            await Groups.RemoveFromGroupAsync(Context.ConnectionId, StudyGroupPresenceKey(gid));
+        }
+    }
+
+    private async Task BroadcastPresenceToAuthorizedAsync(Guid userId, UserPresenceDto presence)
+    {
+        // Notify accepted friends
+        if (_dbContext.Friendships != null)
+        {
+            var friendIds = await _dbContext.Friendships
+                .AsNoTracking()
+                .Where(f => f.Status == "Accepted" && (f.RequesterId == userId || f.AddresseeId == userId))
+                .Select(f => f.RequesterId == userId ? f.AddresseeId : f.RequesterId)
+                .ToListAsync();
+
+            foreach (var fid in friendIds)
+            {
+                await Clients.Group(UserGroupKey(fid)).SendAsync("PresenceUpdated", presence);
+            }
+        }
+
+        // Notify active study groups
+        if (_dbContext.StudyGroupMembers != null)
+        {
+            var groupIds = await _dbContext.StudyGroupMembers
+                .AsNoTracking()
+                .Where(m => m.UserId == userId && m.Status == "Active")
+                .Select(m => m.GroupId)
+                .ToListAsync();
+
+            foreach (var gid in groupIds)
+            {
+                await Clients.Group(StudyGroupPresenceKey(gid)).SendAsync("PresenceUpdated", presence);
+            }
+        }
     }
 
     private static string GroupKey(string roomName) => $"video:{roomName.Trim().ToLowerInvariant()}";
@@ -152,6 +254,21 @@ public class ClassroomHub : Hub
 
         var normalizedRoom = roomName.Trim();
         var userId = GetAuthenticatedUserId();
+
+        // Phase 6E: Enforce active group membership for study-group video rooms (grp-*)
+        if (normalizedRoom.StartsWith("grp-", StringComparison.OrdinalIgnoreCase) && _dbContext.StudyGroups != null)
+        {
+            var groupEntity = await _dbContext.StudyGroups
+                .AsNoTracking()
+                .FirstOrDefaultAsync(g => g.ClassroomRoomCode == normalizedRoom);
+            if (groupEntity != null)
+            {
+                var isActiveMember = await _dbContext.StudyGroupMembers
+                    .AnyAsync(m => m.GroupId == groupEntity.Id && m.UserId == userId && m.Status == "Active");
+                if (!isActiveMember)
+                    throw new HubException("Only active group members can join this study group's live video room.");
+            }
+        }
 
         var user = await _dbContext.Users.AsNoTracking()
             .FirstOrDefaultAsync(u => u.Id == userId);
@@ -257,6 +374,15 @@ public class ClassroomHub : Hub
             await Clients.OthersInGroup(GroupKey(removed.Value.RoomName))
                 .SendAsync("ParticipantLeft", Context.ConnectionId);
         }
+
+        var presenceChange = _presenceTracker.RemoveConnection(Context.ConnectionId);
+        if (presenceChange.HasValue)
+        {
+            await BroadcastPresenceToAuthorizedAsync(
+                presenceChange.Value.UserId,
+                presenceChange.Value.Presence);
+        }
+
         await base.OnDisconnectedAsync(exception);
     }
 }
