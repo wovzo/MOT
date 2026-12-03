@@ -92,11 +92,22 @@ class DeviceCameraRepository implements CameraRepository {
         cameras.any((c) => c.lensDirection == CameraLensDirection.back);
     final canSwitch = (hasFront && hasBack) || cameras.length > 1;
 
-    // Phase 4A: Personal camera only — never request microphone/audio permission
+    // Phase 4A/9E: Personal camera only — never request microphone/audio permission.
+    // Use NV21 on Android and BGRA8888 on iOS so ML Kit InputImage.fromBytes
+    // receives a supported single-plane buffer without format conversion errors.
+    final ImageFormatGroup? imageFormatGroup = kIsWeb
+        ? null
+        : switch (defaultTargetPlatform) {
+            TargetPlatform.android => ImageFormatGroup.nv21,
+            TargetPlatform.iOS => ImageFormatGroup.bgra8888,
+            _ => null,
+          };
+
     final controller = CameraController(
       selected,
       ResolutionPreset.medium,
       enableAudio: false,
+      imageFormatGroup: imageFormatGroup,
     );
 
     try {

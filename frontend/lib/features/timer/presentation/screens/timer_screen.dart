@@ -2,9 +2,13 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
+import '../../../camera/domain/entities/camera_state.dart';
 import '../../../camera/presentation/providers/camera_controller_provider.dart';
+import '../../../camera/presentation/providers/presence_detection_provider.dart';
 import '../../../camera/presentation/widgets/camera_controls_widget.dart';
 import '../../../camera/presentation/widgets/camera_preview_widget.dart';
+import '../../../camera/presentation/widgets/focus_summary_sheet.dart';
+import '../../../camera/presentation/widgets/verified_focus_panel.dart';
 import '../../data/local/timer_local_store.dart';
 import '../../data/models/study_session_model.dart';
 import '../../data/repositories/study_session_repository.dart';
@@ -192,6 +196,9 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
           }
         }
       });
+      unawaited(ref
+          .read(presenceDetectionProvider.notifier)
+          .recoverForStudySession(activeSession));
     } catch (e) {
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -236,6 +243,15 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
         _isRunning = true;
       });
       _startTimer();
+      final presenceState = ref.read(presenceDetectionProvider);
+      if (presenceState.isOptedIn) {
+        final camState = ref.read(focusCameraProvider);
+        unawaited(ref.read(presenceDetectionProvider.notifier).startDetection(
+              sessionId: session.id,
+              cameraController: camState.controller,
+              isOptedIn: true,
+            ));
+      }
     } on ActiveSessionConflictException catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -268,6 +284,7 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     try {
       if (_isRunning) {
         final updated = await _repository.pauseSession(_activeSession!.id);
+        await ref.read(presenceDetectionProvider.notifier).pauseForTimer();
         if (!mounted) return;
         _timer?.cancel();
         final actual = updated.computeElapsedSeconds();
@@ -278,6 +295,9 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
         });
       } else {
         final updated = await _repository.resumeSession(_activeSession!.id);
+        await ref.read(presenceDetectionProvider.notifier).resumeFromTimer(
+              cameraController: ref.read(focusCameraProvider).controller,
+            );
         if (!mounted) return;
         final actual = updated.computeElapsedSeconds();
         setState(() {
@@ -373,7 +393,16 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     final cameraState = ref.read(focusCameraProvider);
     final wasCameraEnabled = cameraState.wasEnabledInSession;
     final cameraSeconds = cameraState.computeTotalCameraSeconds();
+    final session = _activeSession!;
+    final presenceStateBeforeEnd = ref.read(presenceDetectionProvider);
+    final wasVerifiedFocusUsed = presenceStateBeforeEnd.isOptedIn ||
+        presenceStateBeforeEnd.events.isNotEmpty;
     await cameraNotifier.disableCamera();
+    final summary =
+        await ref.read(presenceDetectionProvider.notifier).finalizeSession(
+              sessionId: session.id,
+              sessionStart: session.startTime,
+            );
 
     try {
       await _repository.endSession(
@@ -393,6 +422,13 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
         _pendingSyncCount = pending;
       });
       _loadSessions(skipFlush: true);
+      if (summary != null && !summary.isCancelled && wasVerifiedFocusUsed) {
+        unawaited(FocusSummarySheet.show(
+          context,
+          summary: summary,
+          sessionTitle: session.title,
+        ));
+      }
     } catch (e) {
       if (!mounted) return;
       final message = e.toString().replaceFirst('Exception: ', '');
@@ -440,6 +476,11 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
     try {
       await ref.read(focusCameraProvider.notifier).disableCamera();
       ref.read(focusCameraProvider.notifier).resetSessionMetadata();
+      await ref.read(presenceDetectionProvider.notifier).finalizeSession(
+            sessionId: _activeSession!.id,
+            sessionStart: _activeSession!.startTime,
+            isCancelled: true,
+          );
       await _repository.cancelSession(_activeSession!.id);
       final pending = await _repository.getPendingSyncCount();
       if (!mounted) return;
@@ -507,6 +548,18 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
 
   @override
   Widget build(BuildContext context) {
+    ref.listen<FocusCameraState>(focusCameraProvider, (previous, next) {
+      if (previous?.status != next.status ||
+          previous?.controller != next.controller) {
+        unawaited(
+          ref.read(presenceDetectionProvider.notifier).handleCameraStateChange(
+                next,
+                isSessionActive: _activeSession != null,
+              ),
+        );
+      }
+    });
+
     return Scaffold(
       backgroundColor: const Color(0xFF121026),
       appBar: AppBar(
@@ -573,7 +626,17 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                             const SizedBox(width: 24),
                             Expanded(
                               flex: 2,
-                              child: _buildCameraPanel(),
+                              child: Column(
+                                children: [
+                                  _buildCameraPanel(),
+                                  const SizedBox(height: 12),
+                                  VerifiedFocusPanel(
+                                    activeSessionId: _activeSession?.id,
+                                    activeSessionStart:
+                                        _activeSession?.startTime,
+                                  ),
+                                ],
+                              ),
                             ),
                           ],
                         ),
@@ -585,7 +648,16 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
                       const SizedBox(height: 16),
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 16),
-                        child: _buildCameraPanel(),
+                        child: Column(
+                          children: [
+                            _buildCameraPanel(),
+                            const SizedBox(height: 12),
+                            VerifiedFocusPanel(
+                              activeSessionId: _activeSession?.id,
+                              activeSessionStart: _activeSession?.startTime,
+                            ),
+                          ],
+                        ),
                       ),
                     ],
                     if (_subjectTotals.isNotEmpty) ...[
