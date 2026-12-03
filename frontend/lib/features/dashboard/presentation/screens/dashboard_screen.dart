@@ -5,6 +5,7 @@ import '../../../analytics/presentation/screens/analytics_screen.dart';
 import '../../../auth/presentation/providers/auth_provider.dart';
 import '../../../classroom/presentation/screens/classroom_join_screen.dart';
 import '../../../daily_goals/presentation/screens/daily_goals_screen.dart';
+import '../../../focus_mode/presentation/screens/focus_mode_screen.dart';
 import '../../../gamification/presentation/screens/achievements_screen.dart';
 import '../../../habits/presentation/screens/habit_dashboard_screen.dart';
 import '../../../notifications/presentation/providers/notifications_providers.dart';
@@ -73,6 +74,16 @@ class DashboardScreen extends ConsumerWidget {
                     ),
                   );
                 },
+              );
+            },
+          ),
+          IconButton(
+            icon: const Icon(Icons.shield_outlined, color: AppTheme.focusPurple),
+            tooltip: 'Focus Mode',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FocusModeScreen()),
               );
             },
           ),

@@ -9,6 +9,7 @@ import '../../data/local/timer_local_store.dart';
 import '../../data/models/study_session_model.dart';
 import '../../data/repositories/study_session_repository.dart';
 import '../../../daily_goals/presentation/screens/daily_goals_screen.dart';
+import '../../../focus_mode/presentation/screens/focus_mode_screen.dart';
 import '../../../subjects/presentation/providers/subjects_provider.dart';
 
 class TimerScreen extends ConsumerStatefulWidget {
@@ -516,6 +517,17 @@ class _TimerScreenState extends ConsumerState<TimerScreen>
           style: TextStyle(color: Colors.white, fontWeight: FontWeight.bold),
         ),
         actions: [
+          IconButton(
+            key: const Key('timerFocusModeButton'),
+            icon: const Icon(Icons.shield_outlined, color: Color(0xFF6C5CE7)),
+            tooltip: 'Focus Mode',
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const FocusModeScreen()),
+              );
+            },
+          ),
           IconButton(
             key: const Key('timerDailyGoalButton'),
             icon: const Icon(Icons.flag_outlined, color: Color(0xFF00D9C0)),
