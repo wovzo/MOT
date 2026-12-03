@@ -79,7 +79,13 @@ if (string.IsNullOrWhiteSpace(connectionString))
 }
 
 builder.Services.AddDbContext<AppDbContext>(options =>
-    options.UseMySql(connectionString, ServerVersion.Parse("10.11.18-mariadb")));
+    options.UseMySql(
+        connectionString,
+        ServerVersion.Parse("10.11.18-mariadb"),
+        mySqlOptions => mySqlOptions.EnableRetryOnFailure(
+            maxRetryCount: 3,
+            maxRetryDelay: TimeSpan.FromSeconds(5),
+            errorNumbersToAdd: null)));
 builder.Services.AddScoped<MOT.Application.Common.Interfaces.IAppDbContext>(provider => provider.GetRequiredService<AppDbContext>());
 
 builder.Services.AddScoped<IAuthRepository, AuthRepository>();
@@ -94,6 +100,10 @@ builder.Services.Configure<GamificationOptions>(builder.Configuration.GetSection
 builder.Services.AddSignalR();
 builder.Services.AddSingleton<IClassroomVideoRoomTracker, ClassroomVideoRoomTracker>();
 builder.Services.AddSingleton<ISocialPresenceTracker, SocialPresenceTracker>();
+builder.Services.AddScoped<MOT.Application.Notifications.INotificationRealtimeDispatcher, SignalRNotificationDispatcher>();
+builder.Services.AddScoped<MOT.Application.Notifications.INotificationService, MOT.Application.Notifications.NotificationService>();
+builder.Services.AddScoped<MOT.Application.Notifications.ReminderSchedulerService>();
+builder.Services.AddHostedService<MOT.Api.Services.ReminderBackgroundWorker>();
 
 builder.Services.AddMediatR(cfg =>
 {
@@ -170,7 +180,7 @@ app.UseCors("AllowAll");
 app.Use(async (context, next) =>
 {
     context.Response.Headers.Append("Access-Control-Allow-Origin", "*");
-    context.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+    context.Response.Headers.Append("Access-Control-Allow-Methods", "GET, POST, PUT, PATCH, DELETE, OPTIONS");
     context.Response.Headers.Append("Access-Control-Allow-Headers", "*");
 
     if (context.Request.Method == "OPTIONS")
@@ -180,6 +190,48 @@ app.Use(async (context, next) =>
     }
 
     await next();
+});
+
+// Global API exception mapping for clean REST status codes & Flutter error messages
+app.Use(async (context, next) =>
+{
+    try
+    {
+        await next();
+    }
+    catch (UnauthorizedAccessException ex)
+    {
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status403Forbidden;
+            await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+        }
+    }
+    catch (KeyNotFoundException ex)
+    {
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status404NotFound;
+            await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+        }
+    }
+    catch (FluentValidation.ValidationException ex)
+    {
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            var errors = ex.Errors.Select(e => e.ErrorMessage).ToArray();
+            await context.Response.WriteAsJsonAsync(new { error = errors.FirstOrDefault() ?? ex.Message, errors });
+        }
+    }
+    catch (Exception ex) when (ex is InvalidOperationException || ex is ArgumentException)
+    {
+        if (!context.Response.HasStarted)
+        {
+            context.Response.StatusCode = StatusCodes.Status400BadRequest;
+            await context.Response.WriteAsJsonAsync(new { error = ex.Message });
+        }
+    }
 });
 
 app.UseAuthentication();

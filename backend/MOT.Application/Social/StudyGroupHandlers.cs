@@ -7,6 +7,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using MOT.Application.Common.Interfaces;
+using MOT.Application.Notifications;
 using MOT.Domain.Entities;
 
 namespace MOT.Application.Social;
@@ -96,11 +97,16 @@ public class StudyGroupHandlers :
 {
     private readonly IAppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly INotificationService? _notifications;
 
-    public StudyGroupHandlers(IAppDbContext context, ICurrentUserService currentUserService)
+    public StudyGroupHandlers(
+        IAppDbContext context,
+        ICurrentUserService currentUserService,
+        INotificationService? notifications = null)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _notifications = notifications;
     }
 
     private Guid GetUserId()
@@ -377,6 +383,19 @@ public class StudyGroupHandlers :
 
             await _context.SaveChangesAsync(cancellationToken);
 
+            if (_notifications != null && group.OwnerId != userId)
+            {
+                await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                    RecipientUserId: group.OwnerId,
+                    Category: "Groups",
+                    NotificationType: "GroupMemberAdded",
+                    Title: "New Group Member",
+                    Message: $"{user.DisplayName} joined {group.Name}.",
+                    RelatedEntityId: group.Id,
+                    RelatedEntityType: "StudyGroup",
+                    DeduplicationKey: $"grp_join_{group.Id}_{userId}_{existingMember.JoinedAt:yyyyMMddHHmm}"), cancellationToken);
+            }
+
             var summary = MapGroupSummary(
                 group,
                 userId,
@@ -402,6 +421,26 @@ public class StudyGroupHandlers :
         };
         _context.GroupJoinRequests.Add(joinReq);
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifications != null)
+        {
+            var adminIds = allMembers
+                .Where(m => m.Status == "Active" && (m.Role == "Owner" || m.Role == "Admin"))
+                .Select(m => m.UserId)
+                .Distinct();
+            foreach (var adminId in adminIds)
+            {
+                await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                    RecipientUserId: adminId,
+                    Category: "Groups",
+                    NotificationType: "GroupJoinRequestReceived",
+                    Title: "Group Join Request",
+                    Message: $"{user.DisplayName} requested to join {group.Name}.",
+                    RelatedEntityId: group.Id,
+                    RelatedEntityType: "StudyGroup",
+                    DeduplicationKey: $"grp_req_{joinReq.Id}"), cancellationToken);
+            }
+        }
 
         var reqSummary = MapGroupSummary(
             group,

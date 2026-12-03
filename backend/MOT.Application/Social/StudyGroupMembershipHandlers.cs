@@ -6,6 +6,7 @@ using System.Threading.Tasks;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using MOT.Application.Common.Interfaces;
+using MOT.Application.Notifications;
 using MOT.Domain.Entities;
 
 namespace MOT.Application.Social;
@@ -130,11 +131,16 @@ public class StudyGroupMembershipHandlers :
 {
     private readonly IAppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly INotificationService? _notifications;
 
-    public StudyGroupMembershipHandlers(IAppDbContext context, ICurrentUserService currentUserService)
+    public StudyGroupMembershipHandlers(
+        IAppDbContext context,
+        ICurrentUserService currentUserService,
+        INotificationService? notifications = null)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _notifications = notifications;
     }
 
     private Guid GetUserId()
@@ -205,6 +211,19 @@ public class StudyGroupMembershipHandlers :
         };
         _context.GroupInvitations.Add(invitation);
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifications != null)
+        {
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: invitee.Id,
+                Category: "Groups",
+                NotificationType: "GroupInvitationReceived",
+                Title: "Group Invitation",
+                Message: $"{inviter.DisplayName} invited you to join {group.Name}.",
+                RelatedEntityId: group.Id,
+                RelatedEntityType: "StudyGroup",
+                DeduplicationKey: $"grp_inv_{invitation.Id}"), cancellationToken);
+        }
 
         return new GroupInvitationDto(
             invitation.Id,
@@ -346,6 +365,21 @@ public class StudyGroupMembershipHandlers :
             await _context.SaveChangesAsync(cancellationToken);
         }
 
+        if (_notifications != null)
+        {
+            var type = request.Accept ? "GroupInvitationAccepted" : "GroupInvitationRejected";
+            var verb = request.Accept ? "accepted" : "rejected";
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: inv.InviterId,
+                Category: "Groups",
+                NotificationType: type,
+                Title: request.Accept ? "Invitation Accepted" : "Invitation Rejected",
+                Message: $"{inv.Invitee?.DisplayName ?? "Scholar"} {verb} your invitation to {inv.Group?.Name ?? "the group"}.",
+                RelatedEntityId: inv.GroupId,
+                RelatedEntityType: "StudyGroup",
+                DeduplicationKey: $"grp_inv_resp_{inv.Id}"), cancellationToken);
+        }
+
         return new GroupInvitationDto(
             inv.Id,
             inv.GroupId,
@@ -476,6 +510,21 @@ public class StudyGroupMembershipHandlers :
             await _context.SaveChangesAsync(cancellationToken);
         }
 
+        if (_notifications != null)
+        {
+            var type = request.Approve ? "GroupJoinRequestApproved" : "GroupJoinRequestRejected";
+            var verb = request.Approve ? "approved" : "rejected";
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: joinReq.UserId,
+                Category: "Groups",
+                NotificationType: type,
+                Title: request.Approve ? "Join Request Approved" : "Join Request Rejected",
+                Message: $"Your request to join {joinReq.Group?.Name ?? "the group"} was {verb}.",
+                RelatedEntityId: joinReq.GroupId,
+                RelatedEntityType: "StudyGroup",
+                DeduplicationKey: $"grp_req_resp_{joinReq.Id}"), cancellationToken);
+        }
+
         return new GroupJoinRequestDto(
             joinReq.Id,
             joinReq.GroupId,
@@ -603,6 +652,20 @@ public class StudyGroupMembershipHandlers :
         });
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifications != null)
+        {
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: target.UserId,
+                Category: "Groups",
+                NotificationType: "GroupMemberRemoved",
+                Title: "Removed from Group",
+                Message: "You were removed from a study group by an administrator.",
+                RelatedEntityId: request.GroupId,
+                RelatedEntityType: "StudyGroup",
+                DeduplicationKey: $"grp_rem_{request.GroupId}_{target.UserId}_{DateTime.UtcNow:yyyyMMddHHmm}"), cancellationToken);
+        }
+
         return Unit.Value;
     }
 
@@ -673,6 +736,20 @@ public class StudyGroupMembershipHandlers :
         });
 
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifications != null)
+        {
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: request.NewOwnerUserId,
+                Category: "Groups",
+                NotificationType: "GroupOwnershipTransferred",
+                Title: "Group Ownership Transferred",
+                Message: $"You are now the owner of {group.Name}.",
+                RelatedEntityId: group.Id,
+                RelatedEntityType: "StudyGroup",
+                DeduplicationKey: $"grp_own_{group.Id}_{request.NewOwnerUserId}_{DateTime.UtcNow:yyyyMMddHHmm}"), cancellationToken);
+        }
+
         return Unit.Value;
     }
 }

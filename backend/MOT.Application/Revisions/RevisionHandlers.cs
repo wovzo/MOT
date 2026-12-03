@@ -8,6 +8,7 @@ using MediatR;
 using Microsoft.EntityFrameworkCore;
 using MOT.Application.Common.Exceptions;
 using MOT.Application.Common.Interfaces;
+using MOT.Application.Notifications;
 using MOT.Domain.Entities;
 
 namespace MOT.Application.Revisions;
@@ -95,11 +96,16 @@ public class RevisionHandlers :
 {
     private readonly IAppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly INotificationService? _notifications;
 
-    public RevisionHandlers(IAppDbContext context, ICurrentUserService currentUserService)
+    public RevisionHandlers(
+        IAppDbContext context,
+        ICurrentUserService currentUserService,
+        INotificationService? notifications = null)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _notifications = notifications;
     }
 
     private Guid GetUserId()
@@ -153,6 +159,20 @@ public class RevisionHandlers :
         };
         _context.RevisionSchedules.Add(rev);
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (_notifications != null)
+        {
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: userId,
+                Category: "Revisions",
+                NotificationType: "RevisionScheduled",
+                Title: "Revision Scheduled",
+                Message: $"\"{rev.Title}\" scheduled for {rev.ScheduledAt:yyyy-MM-dd HH:mm} UTC.",
+                RelatedEntityId: rev.Id,
+                RelatedEntityType: "RevisionSchedule",
+                DeduplicationKey: $"rev_sched_{rev.Id}"), cancellationToken);
+        }
+
         return rev.ToDto();
     }
 

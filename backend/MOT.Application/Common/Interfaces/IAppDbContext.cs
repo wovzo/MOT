@@ -27,6 +27,8 @@ public interface IAppDbContext
     DbSet<GroupInvitation> GroupInvitations { get; }
     DbSet<GroupJoinRequest> GroupJoinRequests { get; }
     DbSet<GroupActivityEvent> GroupActivityEvents { get; }
+    DbSet<AppNotification> Notifications { get; }
+    DbSet<NotificationPreference> NotificationPreferences { get; }
     
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 }

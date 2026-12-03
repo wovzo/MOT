@@ -22,6 +22,71 @@ namespace MOT.Infrastructure.Migrations
 
             MySqlModelBuilderExtensions.AutoIncrementColumns(modelBuilder);
 
+            modelBuilder.Entity("MOT.Domain.Entities.AppNotification", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("Category")
+                        .IsRequired()
+                        .HasMaxLength(32)
+                        .HasColumnType("varchar(32)");
+
+                    b.Property<DateTime>("CreatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<string>("DeduplicationKey")
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
+                    b.Property<DateTime?>("ExpiresAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<bool>("IsRead")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<string>("Message")
+                        .IsRequired()
+                        .HasMaxLength(500)
+                        .HasColumnType("varchar(500)");
+
+                    b.Property<string>("MetadataJson")
+                        .HasColumnType("longtext");
+
+                    b.Property<string>("NotificationType")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<DateTime?>("ReadAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("RecipientUserId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<Guid?>("RelatedEntityId")
+                        .HasColumnType("char(36)");
+
+                    b.Property<string>("RelatedEntityType")
+                        .HasMaxLength(64)
+                        .HasColumnType("varchar(64)");
+
+                    b.Property<string>("Title")
+                        .IsRequired()
+                        .HasMaxLength(160)
+                        .HasColumnType("varchar(160)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("RecipientUserId", "DeduplicationKey")
+                        .IsUnique();
+
+                    b.HasIndex("RecipientUserId", "IsRead", "CreatedAt");
+
+                    b.ToTable("Notifications");
+                });
+
             modelBuilder.Entity("MOT.Domain.Entities.DailyGoal", b =>
                 {
                     b.Property<Guid>("Id")
@@ -364,6 +429,59 @@ namespace MOT.Infrastructure.Migrations
                         .IsUnique();
 
                     b.ToTable("HabitCompletions");
+                });
+
+            modelBuilder.Entity("MOT.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("char(36)");
+
+                    b.Property<int>("DailyStudyReminderHourLocal")
+                        .HasColumnType("int");
+
+                    b.Property<int>("ExamReminderDaysBefore")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("ExamsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("FriendsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("GroupsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("MasterEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("RevisionsEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<bool>("StudyRemindersEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("TaskReminderMinutesBefore")
+                        .HasColumnType("int");
+
+                    b.Property<bool>("TasksEnabled")
+                        .HasColumnType("tinyint(1)");
+
+                    b.Property<int>("TimeZoneOffsetMinutes")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("UpdatedAt")
+                        .HasColumnType("datetime(6)");
+
+                    b.Property<Guid>("UserId")
+                        .HasColumnType("char(36)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("UserId")
+                        .IsUnique();
+
+                    b.ToTable("NotificationPreferences");
                 });
 
             modelBuilder.Entity("MOT.Domain.Entities.PasswordResetOtp", b =>
@@ -956,6 +1074,17 @@ namespace MOT.Infrastructure.Migrations
                     b.ToTable("XpTransactions");
                 });
 
+            modelBuilder.Entity("MOT.Domain.Entities.AppNotification", b =>
+                {
+                    b.HasOne("MOT.Domain.Entities.User", "RecipientUser")
+                        .WithMany()
+                        .HasForeignKey("RecipientUserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("RecipientUser");
+                });
+
             modelBuilder.Entity("MOT.Domain.Entities.DailyGoal", b =>
                 {
                     b.HasOne("MOT.Domain.Entities.User", "User")
@@ -1106,6 +1235,17 @@ namespace MOT.Infrastructure.Migrations
                         .IsRequired();
 
                     b.Navigation("Habit");
+                });
+
+            modelBuilder.Entity("MOT.Domain.Entities.NotificationPreference", b =>
+                {
+                    b.HasOne("MOT.Domain.Entities.User", "User")
+                        .WithMany()
+                        .HasForeignKey("UserId")
+                        .OnDelete(DeleteBehavior.Cascade)
+                        .IsRequired();
+
+                    b.Navigation("User");
                 });
 
             modelBuilder.Entity("MOT.Domain.Entities.RevisionSchedule", b =>

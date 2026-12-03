@@ -30,6 +30,8 @@ public class AppDbContext : DbContext, IAppDbContext
     public DbSet<GroupInvitation> GroupInvitations { get; set; }
     public DbSet<GroupJoinRequest> GroupJoinRequests { get; set; }
     public DbSet<GroupActivityEvent> GroupActivityEvents { get; set; }
+    public DbSet<AppNotification> Notifications { get; set; }
+    public DbSet<NotificationPreference> NotificationPreferences { get; set; }
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
@@ -394,6 +396,27 @@ public class AppDbContext : DbContext, IAppDbContext
             entity.Property(e => e.EventType).HasMaxLength(40).IsRequired();
             entity.Property(e => e.Summary).HasMaxLength(300).IsRequired();
             entity.HasIndex(e => new { e.GroupId, e.CreatedAt });
+        });
+
+        modelBuilder.Entity<AppNotification>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.RecipientUser).WithMany().HasForeignKey(e => e.RecipientUserId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.Property(e => e.Category).HasMaxLength(32).IsRequired();
+            entity.Property(e => e.NotificationType).HasMaxLength(64).IsRequired();
+            entity.Property(e => e.Title).HasMaxLength(160).IsRequired();
+            entity.Property(e => e.Message).HasMaxLength(500).IsRequired();
+            entity.Property(e => e.RelatedEntityType).HasMaxLength(64);
+            entity.Property(e => e.DeduplicationKey).HasMaxLength(160);
+            entity.HasIndex(e => new { e.RecipientUserId, e.IsRead, e.CreatedAt });
+            entity.HasIndex(e => new { e.RecipientUserId, e.DeduplicationKey }).IsUnique();
+        });
+
+        modelBuilder.Entity<NotificationPreference>(entity =>
+        {
+            entity.HasKey(e => e.Id);
+            entity.HasOne(e => e.User).WithMany().HasForeignKey(e => e.UserId).OnDelete(DeleteBehavior.Cascade).IsRequired();
+            entity.HasIndex(e => e.UserId).IsUnique();
         });
     }
 }

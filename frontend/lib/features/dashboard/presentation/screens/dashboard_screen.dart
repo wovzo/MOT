@@ -7,6 +7,8 @@ import '../../../classroom/presentation/screens/classroom_join_screen.dart';
 import '../../../daily_goals/presentation/screens/daily_goals_screen.dart';
 import '../../../gamification/presentation/screens/achievements_screen.dart';
 import '../../../habits/presentation/screens/habit_dashboard_screen.dart';
+import '../../../notifications/presentation/providers/notifications_providers.dart';
+import '../../../notifications/presentation/screens/notifications_screen.dart';
 import '../../../planner/presentation/screens/exams_screen.dart';
 import '../../../planner/presentation/screens/planner_screen.dart';
 import '../../../planner/presentation/screens/revisions_screen.dart';
@@ -48,6 +50,32 @@ class DashboardScreen extends ConsumerWidget {
         backgroundColor: Colors.transparent,
         elevation: 0,
         actions: [
+          Builder(
+            builder: (context) {
+              final unreadCount = summaryAsync.hasValue
+                  ? (ref.watch(unreadNotificationCountProvider).valueOrNull ?? 0)
+                  : 0;
+              return IconButton(
+                tooltip: 'Notifications',
+                icon: Badge(
+                  isLabelVisible: unreadCount > 0,
+                  label: Text('$unreadCount'),
+                  child: const Icon(
+                    Icons.notifications_outlined,
+                    color: Colors.white70,
+                  ),
+                ),
+                onPressed: () {
+                  Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                      builder: (_) => const NotificationsScreen(),
+                    ),
+                  );
+                },
+              );
+            },
+          ),
           IconButton(
             icon: const Icon(Icons.bar_chart_rounded, color: Colors.white70),
             tooltip: 'Study Analytics',

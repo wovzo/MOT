@@ -7,6 +7,7 @@ using FluentValidation;
 using MediatR;
 using Microsoft.EntityFrameworkCore;
 using MOT.Application.Common.Interfaces;
+using MOT.Application.Notifications;
 using MOT.Domain.Entities;
 
 namespace MOT.Application.Social;
@@ -123,11 +124,16 @@ public class FriendsHandlers :
 {
     private readonly IAppDbContext _context;
     private readonly ICurrentUserService _currentUserService;
+    private readonly INotificationService? _notifications;
 
-    public FriendsHandlers(IAppDbContext context, ICurrentUserService currentUserService)
+    public FriendsHandlers(
+        IAppDbContext context,
+        ICurrentUserService currentUserService,
+        INotificationService? notifications = null)
     {
         _context = context;
         _currentUserService = currentUserService;
+        _notifications = notifications;
     }
 
     private Guid GetUserId()
@@ -441,6 +447,20 @@ public class FriendsHandlers :
         _context.Friendships.Add(friendship);
         await _context.SaveChangesAsync(cancellationToken);
 
+        if (_notifications != null)
+        {
+            var sender = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: target.Id,
+                Category: "Friends",
+                NotificationType: "FriendRequestReceived",
+                Title: "New Friend Request",
+                Message: $"{sender?.DisplayName ?? "A scholar"} sent you a friend request.",
+                RelatedEntityId: friendship.Id,
+                RelatedEntityType: "Friendship",
+                DeduplicationKey: $"friend_req_{friendship.Id}"), cancellationToken);
+        }
+
         return new FriendRequestDto(
             friendship.Id,
             target.Id,
@@ -466,6 +486,20 @@ public class FriendsHandlers :
         friendship.RespondedAt = DateTime.UtcNow;
         friendship.UpdatedAt = DateTime.UtcNow;
         await _context.SaveChangesAsync(cancellationToken);
+
+        if (request.Accept && _notifications != null)
+        {
+            var accepter = await _context.Users.AsNoTracking().FirstOrDefaultAsync(u => u.Id == userId, cancellationToken);
+            await _notifications.TryCreateNotificationAsync(new CreateNotificationRequest(
+                RecipientUserId: friendship.RequesterId,
+                Category: "Friends",
+                NotificationType: "FriendRequestAccepted",
+                Title: "Friend Request Accepted",
+                Message: $"{accepter?.DisplayName ?? "A scholar"} accepted your friend request.",
+                RelatedEntityId: friendship.Id,
+                RelatedEntityType: "Friendship",
+                DeduplicationKey: $"friend_acc_{friendship.Id}_{userId}"), cancellationToken);
+        }
 
         var reqUser = friendship.Requester;
         return new FriendRequestDto(

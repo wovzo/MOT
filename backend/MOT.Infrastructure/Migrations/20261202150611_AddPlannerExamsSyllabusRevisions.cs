@@ -11,10 +11,6 @@ namespace MOT.Infrastructure.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
-            migrationBuilder.DropIndex(
-                name: "IX_Tasks_UserId",
-                table: "Tasks");
-
             migrationBuilder.AddColumn<string>(
                 name: "ClientTaskId",
                 table: "Tasks",
@@ -216,6 +212,10 @@ namespace MOT.Infrastructure.Migrations
                 name: "IX_Tasks_UserId_DueDate",
                 table: "Tasks",
                 columns: new[] { "UserId", "DueDate" });
+
+            migrationBuilder.DropIndex(
+                name: "IX_Tasks_UserId",
+                table: "Tasks");
 
             migrationBuilder.CreateIndex(
                 name: "IX_Exams_SubjectId",
